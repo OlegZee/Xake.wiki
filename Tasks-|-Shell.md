@@ -17,30 +17,6 @@ do! sh "dotnet" {
 }
 ```
 
-### shell
-
-Does not fail on error by default. Returns the exit code as `int`.
-
-```fsharp
-let! exitCode = shell {
-    cmd "dotnet"
-    args ["build"]
-}
-if exitCode <> 0 then
-    do! trace Warning "Build returned %d" exitCode
-```
-
-### shellCmd
-
-Like `shell` but accepts a command line string that gets split into command and arguments:
-
-```fsharp
-let! exitCode = shellCmd "dotnet build" {
-    arg "-c"
-    arg "Release"
-}
-```
-
 ## Operations
 
 | Operation | Description |

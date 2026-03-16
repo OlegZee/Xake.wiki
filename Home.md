@@ -3,7 +3,7 @@
 Xake is a build automation tool for .NET, using F# as a scripting language. It brings the full power of F# to your build definitions:
 
 ```fsharp
-#r "nuget: Xake, 2.9.6"
+#r "nuget: Xake, 3.0.0"
 
 open Xake
 open Xake.Tasks

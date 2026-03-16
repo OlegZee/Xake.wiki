@@ -5,7 +5,7 @@
 Save the following as `build.fsx`:
 
 ```fsharp
-#r "nuget: Xake, 2.9.6"
+#r "nuget: Xake, 3.0.0"
 
 open Xake
 open Xake.Tasks
@@ -23,7 +23,7 @@ do xakeScript {
 
 Here is what happens:
 
-1. `#r "nuget: Xake, 2.9.6"` — references the Xake NuGet package
+1. `#r "nuget: Xake, 3.0.0"` — references the Xake NuGet package
 2. `open Xake` — brings core types and the `xakeScript`, `recipe` computation expressions into scope
 3. `do xakeScript { ... }` — defines and runs the build script
 4. `"main" <== ["hello"]` — declares the default target that demands `hello`
@@ -80,7 +80,7 @@ Recipes track dependencies automatically. When you call `need`, `getFiles`, `get
 Here is a simplified version of Xake's own `build.fsx`:
 
 ```fsharp
-#r "nuget: Xake, 2.9.6"
+#r "nuget: Xake, 3.0.0"
 
 open Xake
 open Xake.Tasks

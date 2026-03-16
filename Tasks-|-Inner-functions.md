@@ -1,95 +1,124 @@
-## trace level template args
+# Built-in functions
 
-Prints the message to output log. The message is printed if output verbosity level includes message level.
+These functions are available inside `recipe { ... }` blocks. All require `do!` or `let!` syntax.
 
-- Level parameter must take one of the following values: Level.Message, Level.Error, Level.Command, Level.Warning, Level.Info, Level.Debug, Level.Verbose, Level.Never
+## trace
+
+Writes a message to the build log at the specified level.
 
 ```fsharp
-do! trace Level.Info "Using csc compiler version %s" "1.0"
+do! trace Message "Build started"
+do! trace Info "Compiling %s v%s" name version
+do! trace Error "Failed: %s" errorMessage
+```
+
+Levels: `Message`, `Error`, `Command`, `Warning`, `Info`, `Debug`, `Verbose`, `Never`.
+
+## need
+
+Demands targets to be built. Pauses execution until all are ready. Records dependencies.
+
+```fsharp
+do! need ["lib.dll"; "utils.dll"]
+```
+
+## needFiles
+
+Same as `need` but accepts a `Filelist` instead of strings.
+
+```fsharp
+let! files = getFiles !! "src/**/*.fs"
+do! needFiles files
+```
+
+## needSequentially
+
+Demands targets one at a time, waiting for each to complete before starting the next.
+
+```fsharp
+do! needSequentially ["build"; "test"; "deploy"]
+```
+
+## getFiles
+
+Evaluates a fileset to a file list and records a dependency on the result. The target reruns when files are added or removed.
+
+```fsharp
+let! files = getFiles <| fileset {
+    basedir "src"
+    includes "**/*.fs"
+}
+```
+
+## dependsOn
+
+Combines `getFiles` and `needFiles` — evaluates the fileset and demands all matching files.
+
+```fsharp
+do! dependsOn !! "src/**/*.fs"
 ```
 
 ## getTargetFile, getTargetFullName
 
-`getTargetFile` returns the File of the currently executing target. `getTargetFullName` return full name of that file.
+Get the current target's file. Only works for file rules.
 
 ```fsharp
-let! targetFileName = getTargetFullName()
-do! trace Level.Info "Compiling %s..." targetFileName
+let! file = getTargetFile()        // File
+let! fullPath = getTargetFullName() // string
 ```
 
-## getRuleMatch
+## getTargetFiles
 
-Get the matched part of the target file.
-
-See the part of the file name is put in brackets and supplied a group name "root":
+Get all target files for multi-file rules.
 
 ```fsharp
-"(root:*).exe" ..> recipe {
-    let! name = getRuleMatch "root"
-    do! csc {src (!!(name + ".cs") ++ "ver.cs")}
+let! [exeFile; xmlFile] = getTargetFiles()
+```
+
+## getRuleMatch, getRuleMatches
+
+Extract named capture groups from the rule pattern.
+
+```fsharp
+"(dir:*)/(file:*).fs" ..> recipe {
+    let! dir = getRuleMatch "dir"
+    let! file = getRuleMatch "file"
+    let! allMatches = getRuleMatches()  // Map<string,string>
 }
 ```
 
-## need [targets], needFiles
+## getVar
 
-`need` function is widely used internally and it is a key element for dependency tracking. Calling `need` ensures the requested files are built according to rules.
-The action is paused until all dependencies are resolved and built.
+Gets a script variable value and records a dependency.
 
 ```fsharp
-do! need ["bin/app.exe"; "bin/app.exe.config"]
+let! version = getVar "VERSION"  // string option
 ```
 
-`needFiles` function is similar but it accepts list of File objects instead of strings.
+> For new code, prefer [typed variables](Reference-%7C-Variables) over `getVar`.
+
+## getEnv
+
+Gets an environment variable value and records a dependency.
+
+```fsharp
+let! user = getEnv "USERNAME"  // string option
+```
+
+> For new code, prefer [typed variables](Reference-%7C-Variables) with `Var.env`.
 
 ## getCtxOptions
 
-Gets action context.
-
-## getVar name
-
-Gets the script variable value (and records dependency!).
-```fsharp
-let! dotnetFwk = getVar "NETFX"
-```
-
-where `NETFX` variable is defined as:
-```fsharp
-do xake {ExecOptions.Default with Vars = ["NETFX", "4.5"] } {
-    ...
-// or
-do xakeScript {
-    var "NETFX" "4.5"
-    ...
-```
-
-or passed via command line:
-
-```
-fsi build.fsx -- build -d NETFX=4.5
-```
-
-> This command alse records that currently executing target depends on the value of this variable. In case the value of the variable is different from the value of that variable during previous build, the target will be rebuilt.
-
-## getEnv name
-
-Gets environment variable (and records dependency!).
-```fsharp
-let! dotnetFwk = getEnv "USERNAME"
-```
-
-## getFiles fileset
-
-Evaluates the fileset to a list of files (of `File` type). Filesets are always resolved using project root folder (passed in script arguments).
+Gets the script execution options.
 
 ```fsharp
-let! (Filelist files) = (!!"hello*.cs") |> getFiles
+let! opts = getCtxOptions()
+let root = opts.ProjectRoot
 ```
-
-This command also records dependency and the target will rerun if result of `getFiles` call is changed during the next run: wheter files were added or removed, or if timestamp of any file is changed.
 
 ## alwaysRerun
 
-Instructs Xake to rebuild the target even if dependencies are not changed. this is expecially important for phony actions which do not produce a file.
+Forces the target to rebuild regardless of dependencies.
 
 ```fsharp
 do! alwaysRerun()

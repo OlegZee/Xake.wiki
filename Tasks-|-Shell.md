@@ -1,48 +1,112 @@
-# Shell (execute shell command) task
-**Requires version 0.10.x**
+# Shell — execute system commands
 
-Runs the shell (system) command.
+Xake provides three builders for running shell commands, each with different defaults.
 
-`Shell` task accepts settings of the ShellOptions type:
+## Builders
+
+### sh — recommended
+
+Fails on non-zero exit code by default. Returns `unit` for simple `do!` usage.
 
 ```fsharp
-type ShellOptions = {
-    Command: string
-    Args: string seq
-    LogPrefix:string
-    StdOutLevel: string -> Level; ErrOutLevel: string -> Level
-    EnvVars: (string * string) list
-    WorkingDir: string option
+do! sh "dotnet build -c Release" {}
 
-    /// Indicates command has to be executed under mono/.net runtime
-    UseClr: bool
-    FailOnErrorLevel: bool
+do! sh "dotnet" {
+    args ["build"; "src/core"; "-c"; "Release"]
+    workdir "src"
 }
 ```
 
-| Name | Default value | Description |
-| :--- | :--- | :--- |
-| Command | - | command to execute |
-| Args    | - | arguments, list of strings |
-| StdOutLevel | fun _ -> Info | defined the output level for stdout output (called for each line) |
-| ErrOutLevel | fun _ -> Error | the same as above for stderr |
-| EnvVars| - | Allows to define environment variables for executed shell command |
-| WorkingDir | - | Sets the current directory |
-| UseClr | - | prefix the command with "mono" under linux |
-| FailOnErrorLevel | false | Instruct task to fail if command returned non-zero result |
+### shell
 
+Does not fail on error by default. Returns the exit code as `int`.
 
-Command is available via both common and simplified syntax:
 ```fsharp
-open Xake.SystemTasks
-...
-do! Shell {ShellOptions.Default with
-            Command = "dir"; Args = ["*.*"]
-            WorkingDir = Some "."; UseClr = true; FailOnErrorLevel = true}
-/// or simplified syntax:
-let! error = shell {
-    cmd "dir"
-    args ["*.*"]
-    workdir "."
-    }
+let! exitCode = shell {
+    cmd "dotnet"
+    args ["build"]
+}
+if exitCode <> 0 then
+    do! trace Warning "Build returned %d" exitCode
+```
+
+### shellCmd
+
+Like `shell` but accepts a command line string that gets split into command and arguments:
+
+```fsharp
+let! exitCode = shellCmd "dotnet build" {
+    arg "-c"
+    arg "Release"
+}
+```
+
+## Operations
+
+| Operation | Description |
+|-----------|-------------|
+| `cmd "command"` | Set the command to execute |
+| `args ["a"; "b"]` | Append a list of arguments |
+| `arg "value"` | Append a single argument |
+| `workdir "path"` | Set the working directory |
+| `failonerror` | Fail the build on non-zero exit code |
+| `useclr` | Run under mono on non-Windows platforms |
+| `env ("NAME", "value")` | Set an environment variable |
+| `logprefix "prefix"` | Set a prefix for log messages |
+| `stdout handler` | Attach an additional stdout line handler |
+| `stderr handler` | Attach an additional stderr line handler |
+
+## Capturing output
+
+### result — exit code
+
+Use `result` to explicitly get the exit code from `sh` or `shellCmd`:
+
+```fsharp
+let! exitCode = sh "dotnet --version" { result }
+```
+
+### output — stdout lines
+
+Capture stdout as a `string list`:
+
+```fsharp
+let! lines = sh "dotnet --list-sdks" { output }
+for line in lines do
+    do! trace Info "SDK: %s" line
+```
+
+### result + output
+
+Capture both exit code and stdout:
+
+```fsharp
+let! exitCode, lines = sh "git status --porcelain" { result; output }
+// or equivalently:
+let! exitCode, lines = sh "git status --porcelain" { resultAndOutput }
+```
+
+## Defining reusable commands
+
+```fsharp
+let dotnet arglist = sh "dotnet" { args arglist; failonerror }
+
+// Usage:
+do! dotnet ["build"; "src/core"; "-c"; "Release"]
+do! dotnet ["test"; "src/tests"]
+```
+
+## Platform behavior
+
+On Windows, commands that are not `.exe` files are automatically wrapped with `cmd.exe /c`. The `useclr` operation prefixes the command with `mono` on non-Windows platforms.
+
+## Error handling
+
+`sh` fails on non-zero exit code by default. `shell` and `shellCmd` do not — use `failonerror` to opt in, or check the exit code manually:
+
+```fsharp
+// Explicit error check
+do! shell {cmd "make"} |> FailWhen Not0 "make failed"
+// or
+do! shell {cmd "make"} |> CheckErrorLevel
 ```

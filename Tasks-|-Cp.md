@@ -1,63 +1,81 @@
-# Cp (copy files) task
-**Requires version 0.10.x**
+# Cp — copy files
 
-Copies individual files, folders and filesets to another location.
+Copies files, directories, and filesets to another location.
 
-> there's a `copy` alias for `cp`.
+> `copy` is an alias for `cp`.
 
-`Cp` task accepts settings of the CpArgs type:
+## Copy files by mask
+
 ```fsharp
-type CpArgs = {
-    dir: string
-    file: string
-    files: Fileset
-    todir: string
-    flatten: bool
-    verbose: bool
-    overwrite: bool
-    dryrun: bool
-}
-```
-
-Command is available via both common and simplified syntax:
-```fsharp
-open Xake.Tasks
-...
-do! Cp {CpArgs.Default with file = "bin/*.exe"; todir = "deploy"}
-/// or simplified syntax:
 do! cp {file "bin/*.exe"; todir "deploy"}
 ```
 
-> `file` argument accepts file masks.
+> The `file` option accepts file masks.
 
-## Example: copy
-The following code will recursively copy the "bin" directory and its content to "deploy" directory preserving the folder structure:
+## Copy a directory
+
+Recursively copies a directory and its contents, preserving folder structure:
+
 ```fsharp
 do! cp {dir "bin"; todir "deploy"}
 ```
 
-Note: this command will put "bin" under "deploy" like this "deploy/bin/***".
+This creates `deploy/bin/...`.
 
-The following command will flatten the file list.
+## Flatten
+
+Copies files without preserving directory structure:
+
 ```fsharp
 do! cp {dir "bin"; todir "deploy"; flatten}
 ```
 
-> `flatten` is explicitly set to `true` if `file` is specified.
+> `flatten` is automatically enabled when using `file`.
 
-## Using fileset
+## Using filesets
 
-Using fileset is the most flexible way to define `Copy` behavior.
+The most flexible way to define copy behavior:
 
 ```fsharp
 do! cp {
     files (fileset {
         basedir "bin"
         includes "*.exe"
+        includes "*.dll"
     })
     todir "deploy"
 }
 ```
 
-In this case `cp` also preserves the directory structure, using `basedir` as a root of the structure.
+`cp` preserves directory structure relative to the fileset's `basedir`.
 
+## Operations
+
+| Operation | Description |
+|-----------|-------------|
+| `file "mask"` | Copy files matching the mask |
+| `dir "path"` | Copy a directory recursively |
+| `files fileset` | Copy files from a fileset |
+| `todir "path"` | Target directory |
+| `flatten` | Do not preserve directory structure |
+| `verbose` | Log each copied file |
+| `overwrite` | Overwrite existing files |
+| `dryrun` | Log without copying |
+
+## Other copy functions
+
+### copyFile
+
+Copies a single file to a specific path:
+
+```fsharp
+do! copyFile "src/App.config" "bin/App.exe.config"
+```
+
+### copyFrom
+
+Copies a file to the current target:
+
+```fsharp
+"bin/app.config" ..> copyFrom "src/App.config"
+```

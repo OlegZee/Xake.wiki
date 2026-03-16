@@ -1,79 +1,95 @@
-# Command-line interface (CLI)
+# Command-line interface
 
-Script arguments allow to specify execution options, list of targets, logging options and others from command line.
-According to fsi.exe `--` arguments denotes the start of script arguments so in the most common case you will use it as:
-
-```
-  fsi build.fsx -- clean build deploy
-```
-
-where "clean" "build" and "deploy" are target names.
-
-## Parallel tasks execution vs sequential
-
-In the command above the targets will be run one-by-one -- script will wait for completion of the task before starting the next one. Use command-separated list `target1;target2;..targetN` to execute the targets simultaneously (in parallel).
-
-The number of task that can run simultaneously is specified by `-t` parameter:
+Xake scripts accept arguments after a double `--` separator — once for `dotnet fsi` and once for Xake:
 
 ```
-  fsi build.fsx -- -t 2 build-release;build-debug;deploy
+dotnet fsi build.fsx -- -- [options] [targets...]
 ```
 
-> Default value (if one was not specified in command line) is the number of processors.
+## Examples
 
-Obviously, if task1 and task2 are started in parallel while task2 depends on task1, they will run sequentially. Parallel execution is only reasonable for independent tasks.
+```bash
+# Run default target
+dotnet fsi build.fsx
 
-## Analyzing dependencies
+# Run specific targets sequentially
+dotnet fsi build.fsx -- -- clean build test
 
-There several options to analyze current state of the artifacts and source files. `--dryrun` causes xake to dump the dependencies graph, obtained and stored to build database dring previous run.
+# Run targets in parallel using semicolons
+dotnet fsi build.fsx -- -- build;test
 
-```
-  fsi build.fsx -- build --dryrun
-```
+# Pass variables
+dotnet fsi build.fsx -- -- build -d Version=1.2.3
 
-Only those dependencies, that are changed and will trigger the build are listed:
-
-```
-XAKE build tool 0.9.3.274
-
-[CMD] Running (dry) targets [["build"]]
-[CMD] Rebuild "build" (~5ms)
-[CMD]   Rebuild "C:\projects\Xake\bin/Xake.Core.dll" (~1749ms)
-[CMD]     Rebuild "C:\projects\Xake\bin\FSharp.Core.dll" (~56ms)
-[CMD]   Rebuild "C:\projects\Xake\bin/XakeLibTests.dll" (~827ms)
-[CMD]     Rebuild "C:\projects\Xake\bin\nunit.framework.dll" (~23ms)
-[MSG]
-
-        Build will be completed (estimate) in 2.637s
+# Dry run
+dotnet fsi build.fsx -- -- build --dryrun
 ```
 
-## .xake build database
+## Options
 
-Dependencies graph and current state of each artifact are recorded in `.xake` file in the build root folder. The database is used to skip rebuilding the targets which source code (and anything else it depends on) is not changed.
+| Flag | Description |
+|------|-------------|
+| `-h`, `--help` | Display help screen including typed variable schema |
+| `-t <count>` | Number of parallel worker threads. Default: CPU core count |
+| `-r <path>` | Override the project root path. Default: current directory |
+| `-ll <level>` | Console log level |
+| `-fl <path>` | Log file path |
+| `-fll <level>` | Log file verbosity level |
+| `-d <name>=<value>` | Define a script variable |
+| `--dryrun` | Print dependency graph and time estimates without building |
+| `--dump` | Print recorded dependency graph from last build |
+| `--resetdb` | Reset the build database before starting |
+| `--progress`, `-p` | Display progress indicator |
+| `--noprogress`, `-p-` | Disable progress indicator |
+| `-nologo` | Suppress the version banner |
 
-Use `--dump` option will dump all recorded dependencies for particular targets:
+## Log levels
+
+`Silent`, `Quiet`, `Normal`, `Loud`, `Chatty`, `Diag`
+
+## Target execution order
+
+Targets listed as separate arguments run sequentially:
 
 ```
-fsi build.fsx -- build --dump
+dotnet fsi build.fsx -- -- build test deploy
 ```
 
-> Drop this file whenever build script is changed and you observe any glitches.
+Use semicolons to run targets in parallel:
 
-## Progress indication
+```
+dotnet fsi build.fsx -- -- build;test deploy
+```
 
-By default under Windows platform xake will display progress info in the title bar of console window.
-Use `-p` option to output progress info to console output.
+Here `build` and `test` run in parallel, then `deploy` runs after both complete.
 
-## Other parameters
+> If parallel targets have dependencies between them, Xake serializes the dependent ones automatically.
 
-* -h -- displays help screen
-* -t <task count> -- use <task count> simultaneous processes to execute the build tasks. * Default value is the number of processors
-* -r <root path> -- override the root path. All the targets and filesets are resolved relatively to this path. Default is current directory
-* -ll <log level> -- console log level (Silent | Quiet | Normal | Loud | Chatty | Diag)
-* -fl <file log path> -- specifies the name of the log file
-* -fll <log level> -- specifies the logging level to a log file
-* -d <name>=<value> -- defines a script variable value
-* --dryrun            - prints dependency graph and estimates the build duration
-* --dump              - prints dependency graph based on the last run
-* --progress, -p      - display progress indicator
-* -nologo -- remove logo string
+## Variables
+
+Pass variables with `-d`:
+
+```
+dotnet fsi build.fsx -- -- build -d Version=1.2.3 -d Config=Release
+```
+
+Both `=` and `:` separators work: `-d Version=1.2.3` and `-d Version:1.2.3`.
+
+When a script uses [typed variables](Reference-%7C-Variables) with `varschema`, `--help` lists all declared variables:
+
+```
+Script variables:
+  -d Config=<value> [string], default: "Debug" — Build configuration
+  -d Version=<value> [string] (required)
+  $NUGET_KEY [string] — NuGet API key
+```
+
+## Build database
+
+The `.xake` file in the project root stores the dependency graph and build state. It enables incremental builds by skipping targets whose dependencies have not changed.
+
+* `--dryrun` — shows what would be rebuilt based on current state
+* `--dump` — shows all recorded dependencies from the last build
+* `--resetdb` — clears the database, forcing a full rebuild
+
+> Delete `.xake` manually if you observe stale build behavior after changing your script.

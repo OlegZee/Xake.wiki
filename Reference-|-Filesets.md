@@ -1,51 +1,123 @@
-## Working with filesets
+# Working with filesets
 
-Fileset represents the rules to collect list of files. Fileset is "materialized" on demand, the paths are resolved from a "root" folder defined as ProjectRoot in script settings.
+A fileset represents rules for collecting a list of files. Filesets are "materialized" on demand — paths are resolved relative to the project root folder.
 
-There're several ways to define fileset. The most flexible and powerful one is to use `fileset` computation:
+## Computation expression
+
+The `fileset` builder is the most flexible way to define a fileset:
 
 ```fsharp
 let sourceFiles = fileset {
-    // define common prefix for all subsequent instructions
     basedir "src"
+    includes "**/*.fs"
+    includes "**/*.fsx"
+    excludes "**/obj/**"
+    excludes "**/bin/**"
 
-    // includes individual file
-    includes "assemblyinfo.cs"
+    // conditional include
+    includesif includeTests "test/**/*.fs"
 
-    // includes files by mask
-    includes "lib/*.cs"
-
-    // includes all files in src and all nested folders
-    includes "src/**/*.cs"
-
-    // excludes file assemblyinfo.cs from all nested folders
-    excludes "**/assemblyinfo.cs"
-
-    // includes the files by mask if first argument evaluates to true
-    includesif NUNIT "test/**/*.cs"
-
-    // instructs build script to fail if fileset contains no files
+    // fail if no files match
     failonempty true
 
-    // joins another fileset
+    // join another fileset
     join commonFiles
 }
 ```
 
-Xake also provides several operators for manipulating filesets:
+## Operators
 
 ```fsharp
-// create fileset from file mask
-let sourceFiles = ls "src/*.cs"
-// the same as
-let sourceFiles = !! "src/*.cs"
+// Create a fileset from a pattern
+let src = ls "src/*.fs"
+// Equivalent
+let src = !! "src/*.fs"
 
-// add files to fileset
-let allSourceFiles = sourceFiles + "common/*.cs"
+// Add patterns
+let allSrc = !! "src/*.fs" + "common/*.fs"
 
-// set basedir "src"
-let src = ls "*.cs" @@ "src"
+// Exclude patterns
+let filtered = !! "src/**/*.fs" - "**/tests.fs"
+
+// Set base directory
+let rooted = !! "**/*.fs" @@ "src/core"
+
+// Conditional add
+let withTests = !! "src/**/*.fs" +? (includeTests, "test/**/*.fs")
+
+// Create empty fileset with basedir
+let empty = +"src"
 ```
 
+### Operator summary
 
+| Operator | Description |
+| :--- | :--- |
+| `!! "pattern"` | Create a fileset from a file mask |
+| `ls "pattern"` | Same as `!!` |
+| `fs + "pattern"` | Add an include pattern |
+| `fs - "pattern"` | Add an exclude pattern |
+| `fs @@ "dir"` | Set the base directory |
+| `fs +? (cond, "pattern")` | Conditional include |
+| `+"dir"` | Empty fileset with a base directory |
 
+## Using in recipes
+
+### getFiles
+
+Evaluates a fileset and records a dependency on the resulting file list. The target will rerun if files are added or removed.
+
+```fsharp
+let! files = getFiles <| fileset {
+    basedir "src/core"
+    includes "**/*.fs"
+}
+```
+
+### needFiles
+
+Demands files from a file list — the target rebuilds if any file's content changes.
+
+```fsharp
+do! needFiles files
+```
+
+### dependsOn
+
+Combines `getFiles` and `needFiles` in a single call:
+
+```fsharp
+do! dependsOn !! "src/**/*.fs"
+
+do! dependsOn <| fileset {
+    basedir "src/core"
+    includes "**/*.fs"
+}
+```
+
+## Pattern syntax
+
+Filesets use Ant-style glob patterns:
+
+| Pattern | Matches |
+| :--- | :--- |
+| `*.fs` | All `.fs` files in the base directory |
+| `**/*.fs` | All `.fs` files recursively |
+| `src/*/main.fs` | `main.fs` in any immediate subdirectory of `src` |
+| `..` | Parent directory |
+
+> Xake normalizes slashes automatically — use `/` or `\` interchangeably.
+
+## Fileset builder operations
+
+| Operation | Description |
+| :--- | :--- |
+| `basedir "dir"` | Set the base directory for all patterns |
+| `includes "pattern"` | Add an include pattern |
+| `excludes "pattern"` | Add an exclude pattern |
+| `includesif cond "pattern"` | Conditional include |
+| `excludesif (cond, "pattern")` | Conditional exclude |
+| `join otherFileset` | Merge another fileset |
+| `includefile fileInfo` | Read patterns from a file as includes |
+| `excludefile fileInfo` | Read patterns from a file as excludes |
+| `failonempty true` | Fail if no files match |

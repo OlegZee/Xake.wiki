@@ -4,34 +4,22 @@
 
 ## Introduction
 
-* [Creating simple script](Introduction#creating-simple-script)
-* [Running the first build](Introduction#running-your-script)
-* [What the rule and recipe is?](Introduction#what-the-rule-and-recipe-is)
-* [Filesets defined](Introduction#filesets-defined)
-* [Editing the script](Introduction#editing-the-script)
+* [Getting started](Introduction)
 
 ## Reference
 
-* [Configure your project and CI](Reference-%7C-Integration)
-* [Defining filesets](reference-%7C-filesets)
-* [Recipe computation](reference-%7C-recipe)
-* [Declaring the rules](reference-%7C-rules)
-* [Error handling and exceptions](reference-%7C-exceptions)
-* [Script and environment settings](reference-%7C-settings)
-* [Command line interface \(CLI\)](reference-%7C-command-line)
-* [Writing cross-platform scripts](reference-%7C-xplat)
+* [Rules](Reference-%7C-Rules)
+* [Recipe](Reference-%7C-Recipe)
+* [Filesets](Reference-%7C-Filesets)
+* [Variables](Reference-%7C-Variables)
+* [Engine](Reference-%7C-Engine)
+* [Settings](Reference-%7C-Settings)
+* [Command line](Reference-%7C-Command-Line)
 
-### Tasks/Functions
+## Tasks
 
-* [Build-in functions](tasks-%7C-inner-functions)
-* .NET tasks
-    * [Csc](Tasks-%7C-Csc)
-    * [Fsc](Tasks-%7C-Fsc)
-    * [Msbuild](tasks-%7C-msbuild)
-* System tasks
-    * [Cp](tasks-%7C-cp)
-    * [Del/Rm](tasks-%7C-rm)
-    * [Shell](tasks-%7C-shell)
-    * [Misc file tasks](Tasks-%7C-Misc-file-tasks)
-* Other
-    * ...
+* [Built-in functions](Tasks-%7C-Inner-functions)
+* [Shell](Tasks-%7C-Shell)
+* [Cp](Tasks-%7C-Cp)
+* [Rm](Tasks-%7C-Rm)
+* [Misc file tasks](Tasks-%7C-Misc-file-tasks)

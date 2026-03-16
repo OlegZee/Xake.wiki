@@ -1,3 +1,0 @@
-# MSBuild (XBuild) task
-
-> TBD

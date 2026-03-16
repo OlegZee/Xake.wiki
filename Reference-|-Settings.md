@@ -1,39 +1,137 @@
 # Script settings
 
-Example of script with some options set.
+Settings are specified as operations inside the `xakeScript` computation expression.
 
 ```fsharp
-    do xakeScript {
-        dryrun
-        filelog "errors.log" Verbosity.Chatty
-        consolelog Verbosity.Quiet
-        var "NETFX" "2.0"
-        want ["build"]
+do xakeScript {
+    filelog "build.log" Diag
+    consolelog Verbosity.Quiet
+    var "NETFX" "4.5"
+    want ["build"]
+    varschema vars
 
-        rules [
-   ...
+    rules [ ... ]
+}
 ```
 
-## var
+## Operations
 
-Defines a script variable value.
+### rules
 
-### dryrun
+Adds multiple rules at once. Can be used multiple times.
 
-The `dryrun` keyword in the script instructs xake to simulate execution of the script without running the rules itself. Xake tool displays the dependencies list and execution time estimates. Respective command-line option is `--dryrun`.
+```fsharp
+rules [
+    "main" <== ["build"]
+    "clean" => rm {dir "out"}
+]
+```
 
-### filelog
+### rule
 
-This option allows to specify the name of the log file and the detailization level.
+Adds a single rule.
 
-## consolelog
+```fsharp
+rule ("clean" => rm {dir "out"})
+```
 
-The only parameter specifies verbosity level for console output. If not specified `Chatty` will be used.
+### phony
+
+Shorthand for adding a phony rule.
+
+```fsharp
+phony "hello" (recipe { do! trace Message "Hi!" })
+```
 
 ### want
 
-Defines a default list of targets in case it was not set in script parameters (e.g. XakeOptions.Wants).
+Defines the default target list. Overridden by command-line targets if any are specified.
+
+```fsharp
+want ["main"]
+```
 
 ### wantOverride
 
-The same as above but overrides the list of targets passed via parameters.
+Sets the target list unconditionally, ignoring command-line targets.
+
+```fsharp
+wantOverride ["build"; "test"]
+```
+
+### var
+
+Defines a script variable value.
+
+```fsharp
+var "VERSION" "1.0.0"
+```
+
+### varschema
+
+Registers a typed variable schema for `--help` output and recipe binding. See [Variables](Reference-%7C-Variables).
+
+```fsharp
+varschema vars
+```
+
+### filelog
+
+Sets the log file name and verbosity level.
+
+```fsharp
+filelog "build.log" Diag
+filelog "errors.log" Verbosity.Chatty
+```
+
+### consolelog
+
+Sets the console output verbosity. Default is `Normal`.
+
+```fsharp
+consolelog Verbosity.Diag
+consolelog Verbosity.Quiet
+```
+
+### rootdir
+
+Sets the project root directory. All relative paths in rules and filesets resolve from this directory. Defaults to the current working directory.
+
+```fsharp
+rootdir "/tmp/build"
+```
+
+### dryrun
+
+Enables dry-run mode — Xake displays the dependency graph and time estimates without executing rules. Same as `--dryrun` CLI flag.
+
+```fsharp
+dryrun
+```
+
+### noPersist
+
+Disables the `.xake` build database. Every target always rebuilds. Useful for engine mode or CI builds where persistence is not needed.
+
+```fsharp
+noPersist
+```
+
+### teardown
+
+Registers targets to execute during `XakeEngine.StopAsync`. See [Engine](Reference-%7C-Engine).
+
+```fsharp
+teardown ["cleanup"; "report"]
+```
+
+## Verbosity levels
+
+| Level | Description |
+|-------|-------------|
+| `Silent` | No output |
+| `Quiet` | Errors only |
+| `Normal` | Default — errors, warnings, commands |
+| `Loud` | Adds info messages |
+| `Chatty` | Adds debug messages |
+| `Diag` | Everything including verbose traces |

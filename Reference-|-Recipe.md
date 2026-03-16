@@ -1,169 +1,209 @@
 # Recipe computation
-Recipe body is computation expression of type *recipe*. This computation returns *Recipe* type and is very similar to
-*async* computation. Both regular code (such as assignments/binding, loops and conditional expressions)
-and do! notation can be used in recipe* body.
 
-## Defining recipe
+The recipe body is a computation expression of type `recipe`. It is similar to F#'s `async` computation — both regular code and `do!`/`let!` notation can be used inside.
 
-Defining recipe is similar to defining a regular function:
+## Defining a recipe
+
 ```fsharp
-let downloadFile name = recipe {
-    let! fileData = WebClient.DownloadStringAsync name
-    return fileData.Length
+let compileProject config = recipe {
+    do! sh "dotnet build" {
+        args ["-c"; config]
+    }
 }
 ```
 
-## Call another task/recipe
+## Calling another recipe
+
+Use `let!` or `do!` to call recipes:
 
 ```fsharp
 recipe {
-    let! result = downloadFile "main.cpp"
-    ...
+    let! result = someRecipe()
+    do! anotherRecipe "arg"
 }
 ```
-Notice let-bang operator must be used for calling recipe or async functions.
-If recipe does not return a value `do!` operator should be used.
 
-## Access execution context
-
-Execution options and settings could only be accessed from within recipe computation:
+## Accessing execution context
 
 ```fsharp
 recipe {
-    // HOWTO get the target name of currently executing rule
-    let! name = getTargetFile()
-    let filename = name.FullName
-    // which has a shortcut:
-    let filename = getTargetFullName()
+    // Get the current target file
+    let! file = getTargetFile()
+    let fullPath = file.FullName
 
-    // HOWTO get execution options
+    // Shortcut for full path
+    let! fullPath = getTargetFullName()
+
+    // Get execution options
     let! opts = getCtxOptions()
     let rootPath = opts.ProjectRoot
-    ...
 }
 ```
 
-## Getting script and environment variables
+## Variables
+
+### Typed variables — recommended
+
+Typed variables provide compile-time safety and `--help` integration. See [Variables](Reference-%7C-Variables) for full details.
 
 ```fsharp
-"verinfo.txt" ..> recipe {
-    let! envver = getEnv "VER"
-    let ver = envver |> function | Some x -> x | _ -> "v0.1"
-    do! writeText <| sprintf "$version: %s" ver
+let vars = {|
+    Config = Var.string() |> withDefault "Debug"
+    Version = Var.string() |> required
+|}
 
-    let! isDebug = getVar "DEBUG" |> Recipe.map (function | Some x -> x | _ -> "0")
-}
+// In a recipe:
+let! config = vars.Config    // string
+let! version = vars.Version  // string
 ```
 
-> Recipe.map is internal function that allow to map a result value of recipe.
+### Legacy: getVar and getEnv
 
-## Request the other artifact to be built
+These functions return `string option` and record dependencies:
 
-In case one artifact depends on the other, for example application executable is statically linked to utility assembly, you usually request `xake` to build dependency by calling builltin `need` recipe:
-
-```fsharp
-"app.exe" ..> recipe {
-    do! need ["ver.cs"; "somelib.dll"]
-    ...
-```
-Recipe will put the requested targets to the build queue (unless they are not built already) and will pause execution until all artifacts are ready.
-
-> It will also record that currently executing target depends on requested files and will skip the build next time in case dependencies were not modified.
-
-> Inner tasks such as `csc`, `fsc`, `copyFile` request all source files and libraries automatically.
-
-## Execute async function
-
-Recipe computation allow async functions to be called:
 ```fsharp
 recipe {
-    let! result = downLoadFileAsync "http://nowhere.com/file.zip"
-    ...
+    let! ver = getVar "VERSION"
+    let! user = getEnv "USERNAME"
+}
+```
+
+When a variable or environment value changes between builds, targets depending on it will be rebuilt.
+
+## Demanding other targets
+
+`need` queues targets for execution and pauses the recipe until they complete:
+
+```fsharp
+recipe {
+    do! need ["lib.dll"; "utils.dll"]
+}
+```
+
+This also records dependencies — the current target will be rebuilt if any demanded target changes.
+
+## Working with filesets
+
+```fsharp
+recipe {
+    // Get files matching a pattern, recording dependency on the file list
+    let! files = getFiles <| fileset {
+        basedir "src"
+        includes "**/*.fs"
+    }
+
+    // Demand those files — rebuild if any file changes
+    do! needFiles files
+
+    // Shortcut: getFiles + needFiles in one call
+    do! dependsOn !! "src/**/*.fs"
+}
 ```
 
 ## Writing to log
 
-Internal `trace` function writes the message to the log. The message is written to all log targets (such as console and file), messages are prefixed with a message level and identifier (index) of currently executing task for tracing the source of message.
+The `trace` function writes messages to all log targets:
 
 ```fsharp
-do! trace Message "Hello world"
-do! trace Info "Hello, %s!" "username"
+do! trace Message "Build started"
+do! trace Info "Building %s version %s" name version
+do! trace Error "Compilation failed"
 ```
 
-`Level` parameter defines the class/severity of the message. Messages are filtered based on level. `level` accepts one of the following values: | Message | Error | Command | Warning | Info | Debug | Verbose | Never
+Level values: `Message`, `Error`, `Command`, `Warning`, `Info`, `Debug`, `Verbose`, `Never`.
 
-### When to define recipe or function
+Messages are filtered by the configured verbosity level and prefixed with the executing task's identifier.
 
-Define a recipe in case any if the following conditions met:
+## Async interop
 
-* you need an access the execution context
-* asynchronous functions are used
-* calling xake functions for tracing, demanding other artifacts etc
+Recipe supports calling F# `async` and `Task` values directly:
 
-Use functions in other cases.
+```fsharp
+recipe {
+    let! data = someAsyncOperation()
+    let! result = someTaskReturningMethod()
+}
+```
+
+## Recipe functions
+
+### Recipe.map
+
+Transforms the result of a recipe:
+
+```fsharp
+let! isDebug = getVar "DEBUG" |> Recipe.map (Option.defaultValue "0")
+```
+
+### Recipe.Ignore
+
+Discards the result of a recipe that returns a value:
+
+```fsharp
+do! someRecipeThatReturnsInt() |> Ignore
+```
 
 ## Control flow
 
-`if`, `for` and `while` statements are supported:
+`if`, `for`, and `while` are supported:
 
 ```fsharp
 recipe {
-    if s1 = "2" then
-        do something()
-    /// else block is also allowed after if
+    if condition then
+        do! trace Info "Condition met"
 
-    for i in [1..3] do
-        do! trace Info "%A" i
- 
-    let j = ref 3
-    while !j < 5 do
-        do something (sprintf "j=%i" !j)
-        j := !j + 1
+    for file in files do
+        do! trace Info "Processing %s" file
+
+    let mutable i = 0
+    while i < 3 do
+        do! trace Info "Step %d" i
+        i <- i + 1
 }
 ```
 
-## Exception handling: try/with/finally
+## Error handling
 
-`recipe` computation expression supports try/with and try/finally blocks.
+### try/with/finally
 
 ```fsharp
-// create a helper task/recipe
-let log = trace Message
-...
 recipe {
-  do! log "before try"
-
-  try
     try
-        do! log "Body executed"
-        failwith "Ouch"
-    with e ->
-        do! log "Exception: %s" e.Message
-  finally
-    printfn "Error!"
+        try
+            do! riskyOperation()
+        with e ->
+            do! trace Error "Failed: %s" e.Message
+    finally
+        printfn "Cleanup"
 }
 ```
 
-> tasks (with do! notation) are allowed in `with` block but aren't in `finally` block. This is limitation of F#'s computation expressions.
+> Recipes with `do!` notation work in `with` blocks but not in `finally` blocks — this is a limitation of F# computation expressions.
 
-#### WhenError function
+### WhenError
 
-Intercepts errors (exceptions) and allows to define a custom handler.
+Wraps a recipe to intercept exceptions:
 
 ```fsharp
-  phony "main" (recipe{
-    do! trace Message "The exception thrown below will be silently ignored"
-    failwith "some error"
-    } |> WhenError ignore)
+do! riskyRecipe |> WhenError (fun ex -> defaultValue)
+do! riskyRecipe |> WhenError ignore
 ```
 
-#### FailWhen
+### FailWhen
 
-Raises the exception if action's result meet specified condition.
-E.g. the following code raises error in case errorlevel (result of shell command execution) gets non-zero value.
+Raises an exception if the recipe's result meets a condition:
 
 ```fsharp
-do! shell {cmd "dir"} |> FailWhen ((<>) 0) "Failed to list files in folder"
-// or just
+do! shell {cmd "dir"} |> FailWhen Not0 "Command failed"
+// Shortcut:
 do! shell {cmd "dir"} |> CheckErrorLevel
 ```
+
+## When to define a recipe vs a function
+
+Define a recipe when you need to:
+* Access the execution context
+* Call async or task-returning functions
+* Use Xake functions like `trace`, `need`, `getVar`
+
+Use a plain function for everything else.

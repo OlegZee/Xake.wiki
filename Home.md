@@ -1,47 +1,36 @@
 # About
 
-Xake is MAKE clone, with an F# programming language as script language. Xake utilizes full power of the F# language to provide clean syntax:
+Xake is a build automation tool for .NET, using F# as a scripting language. It brings the full power of F# to your build definitions:
 
 ```fsharp
-#r "paket:
-    nuget Xake ~> 1.1 prerelease
-    nuget Xake.Dotnet ~> 1.1 prerelease //"
-
-#if !FAKE
-  #load ".fake/project-example.fsx/intellisense.fsx"
-#endif
+#r "nuget: Xake, 2.9.6"
 
 open Xake
 open Xake.Tasks
-open Xake.Dotnet
-
-let srcPath = "project-example-src"
 
 do xakeScript {
     rules [
-        "main" <== ["out/hw.exe"]
-        "out/hw.dll" ..> csc {src (!! "util.cs" @@ srcPath)}
+        "main" <== ["build"; "test"]
 
-        "out/hw.exe" ..> csc {
-            target TargetType.Exe
-            src (!! "hw.cs" ++ "ver.cs" @@ srcPath)
-            ref !! "out/hw.dll"
+        command "build" {
+            do! sh "dotnet build src/core -c Release" {}
         }
 
-        srcPath </> "ver.cs" ..> recipe {
-            let! envver = getVar "VER"
-            let ver = envver |> Option.defaultValue "v0.1"
-            do! trace Message "Updating version number to `%s`" ver
-            do! writeText (sprintf """// static class App {const string Ver = "%s";}""" ver)
+        command "test" {
+            do! sh "dotnet test src/tests" {}
         }
+
+        "clean" => rm {dir "out"}
     ]
 }
 ```
 
-Unlike many other tools it was made with declarative approach in mind. Such approach allows to internally track dependencies which in turn brings extra benefits such as:
+Unlike many other tools, Xake takes a declarative approach. It internally tracks dependencies, which brings extra benefits:
 
-* incremental build (only rebuild affected part)
-* estimate build time (progress indicator)
-* execute tasks in parallel
+* **Incremental builds** — only rebuild what changed
+* **Progress estimation** — time remaining indicator
+* **Parallel execution** — independent tasks run concurrently
+
+**Requirements:** .NET SDK 9.0+
 
 >  **\>\> Next \>\> [Introduction](introduction)**

@@ -1,6 +1,6 @@
 # Defining rules
 
-Rules are added to a build script using the `rules` directive inside `xakeScript`. The `"main"` target is the default entry point.
+Rules map targets to recipes. Add them using the `rules` directive inside `xakeScript`. The `"main"` target is the default entry point when no targets are specified on the command line.
 
 ```fsharp
 do xakeScript {
@@ -15,56 +15,44 @@ do xakeScript {
             do! sh "dotnet test src/tests" {}
         }
 
-        "clean" => rm {dir "out"}
+        target "out/version.txt" {
+            let! ver = getVar "VERSION"
+            do! writeText ver
+        }
     ]
 }
 ```
 
 ## Rule types
 
-### File rules — `..>`
+### `command` — phony commands
 
-Creates a rule that produces a file. The recipe runs only when the file is missing or its dependencies changed.
+Creates a phony rule that always re-runs. `AlwaysRerun` is added automatically if the recipe does not already include it. Use for build, test, deploy, and clean actions.
 
 ```fsharp
-"out/app.dll" ..> recipe {
-    do! sh "dotnet build -o out" {}
+command "build" {
+    do! sh "dotnet build src/core" {}
+}
+
+command "clean" {
+    do! rm {dir "out"}
 }
 ```
 
-### Phony rules — `=>`
+### `target` — file rules
 
-Creates a rule that does not produce a file. Use for actions like cleaning.
-
-```fsharp
-"clean" => rm {dir "out"}
-"greet" => recipe { do! trace Message "Hello!" }
-```
-
-### Command builder — `command`
-
-A convenient way to define phony rules. Commands always re-run by default.
-
-```fsharp
-command "test" {
-    do! sh "dotnet test src/tests" {}
-}
-```
-
-### Target builder — `target`
-
-A convenient way to define file rules with the recipe builder syntax:
+Creates a rule that produces a single file. The recipe runs only when the file is missing or its dependencies have changed.
 
 ```fsharp
 target "out/version.txt" {
-    let! version = vars.Version
+    let! version = getVar "VERSION"
     do! writeText version
 }
 ```
 
-### Targets builder — `targets`
+### `targets` — multi-file rules
 
-Defines a rule that produces multiple files from a single recipe. The recipe runs once regardless of how many of its outputs are demanded.
+Creates a rule that produces multiple files from a single recipe. The recipe runs once regardless of how many of its outputs are demanded.
 
 ```fsharp
 targets ["out/netstandard2.0/Xake.dll"; "out/netstandard2.0/Xake.xml"] {
@@ -72,20 +60,35 @@ targets ["out/netstandard2.0/Xake.dll"; "out/netstandard2.0/Xake.xml"] {
 }
 ```
 
-### Multi-file rule — `*..>`
+### Operator shorthands
 
-Operator form of multi-target rules:
+The builder syntax shown above has equivalent operator forms:
+
+| Builder | Operator | Rule type |
+|---------|----------|-----------|
+| `command "name" { ... }` | — | `PhonyRule` + `AlwaysRerun` |
+| `target "pattern" { ... }` | `"pattern" ..> recipe { ... }` | `FileRule` |
+| `targets ["a";"b"] { ... }` | `["a";"b"] *..> recipe { ... }` | `MultiFileRule` |
+| — | `"name" => recipe { ... }` | `PhonyRule` without `AlwaysRerun` |
+
+Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `command` which adds it automatically. Use `=>` for one-off actions like `"clean" => rm {dir "out"}` where re-run tracking is not needed.
 
 ```fsharp
-["out/app.exe"; "out/app.xml"] *..> recipe {
-    let! [exeFile; xmlFile] = getTargetFiles()
-    do! sh "dotnet publish" {
-        args ["-o"; "out"; "/p:DocumentationFile=" + xmlFile.FullName]
-    }
+// operator examples
+"out/app.dll" ..> recipe {
+    do! sh "dotnet build -o out" {}
 }
+
+["out/app.exe"; "out/app.xml"] *..> recipe {
+    do! sh "dotnet publish -o out" {}
+}
+
+"clean" => rm {dir "out"}
 ```
 
 ### Dependency rules — `<==` and `<<<`
+
+Both create phony rules with `AlwaysRerun` that demand a list of targets.
 
 `<==` demands targets in parallel:
 
@@ -101,7 +104,7 @@ Operator form of multi-target rules:
 
 ### Conditional file rule — `..?>`
 
-Creates a rule where the pattern is a predicate function:
+Creates a file rule where the pattern is a predicate function instead of a glob:
 
 ```fsharp
 (fun name -> name.EndsWith ".generated.cs") ..?> recipe {
@@ -152,22 +155,49 @@ Groups can span multiple path elements: `"(src:a/**)/bin/*.exe"`.
 
 > **Note:** `**` in rule patterns does not match an empty directory segment, unlike filesets.
 
-## Adding rules
+## Teardown rules
 
-Rules can be added in several ways:
+The `teardown` custom operation specifies targets to run during shutdown. It accepts a list of target names that must be defined as regular rules in the same script.
+
+### Engine mode
+
+In `xakeEngine` mode, teardown targets run sequentially during `StopAsync` after all in-flight tasks complete:
+
+```fsharp
+let engine = xakeEngine {
+    rules [
+        command "cleanup" {
+            do! trace Message "Releasing resources..."
+        }
+    ]
+    teardown ["cleanup"]
+    start
+}
+
+// ... use engine ...
+do! engine.StopAsync()   // runs "cleanup" after in-flight work finishes
+```
+
+### Script mode
+
+In `xakeScript` mode, the teardown target names are stored in `ExecOptions.Teardown` and passed through to `EngineOptions`. To run teardown targets in script mode, use `xakeEngine` with `start`/`StopAsync`, or demand them explicitly after your main build.
+
+## Adding rules — legacy syntax
+
+The `rule`, `rules` with operators, and `phony` custom operations still work but the builder syntax inside `rules [...]` is preferred.
 
 ```fsharp
 do xakeScript {
-    // Multiple rules at once
-    rules [
-        "main" <== ["build"]
-        "clean" => rm {dir "out"}
-    ]
-
-    // Single rule
+    // Single rule via custom operation
     rule ("build" => recipe { do! sh "dotnet build" {} })
 
     // Phony shorthand
     phony "hello" (recipe { do! trace Message "Hi!" })
+
+    // Multiple rules with operators
+    rules [
+        "main" <== ["build"]
+        "clean" => rm {dir "out"}
+    ]
 }
 ```

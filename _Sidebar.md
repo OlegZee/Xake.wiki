@@ -10,6 +10,7 @@
 
 * [Rules](Reference-%7C-Rules)
 * [Recipe](Reference-%7C-Recipe)
+* [Resources](Reference-%7C-Resources)
 * [Filesets](Reference-%7C-Filesets)
 * [Variables](Reference-%7C-Variables)
 * [Engine](Reference-%7C-Engine)

@@ -11,6 +11,7 @@
 * [Rules](Reference-%7C-Rules)
 * [Recipe](Reference-%7C-Recipe)
 * [Resources](Reference-%7C-Resources)
+* [Delegated](Reference-%7C-Delegated)
 * [Filesets](Reference-%7C-Filesets)
 * [Variables](Reference-%7C-Variables)
 * [Engine](Reference-%7C-Engine)

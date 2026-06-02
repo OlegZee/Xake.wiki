@@ -1,5 +1,7 @@
 # Resources
 
+> Available since Xake 3.2
+
 Resources limit how many rules can use a shared capability at the same time. A bounded resource permits at most N units concurrently; waiters are served FIFO so no rule starves.
 
 Typical uses: throttling network downloads, serializing `dotnet restore` calls, limiting concurrent database writes.
@@ -63,15 +65,37 @@ When only part of a recipe needs the resource, or when you need more than 1 unit
 
 `withResource` yields the CPU slot while waiting, so blocked rules do not pin worker threads.
 
+## Dynamic resources — `resize`
+
+The capacity of a bounded resource can change at runtime. This is useful when sharing a worker pool with other agents and the available quota fluctuates:
+
+```fsharp
+let workers = Resource.newResource "workers" initialCount
+
+// background loop adjusting capacity from an external coordinator
+async {
+    while true do
+        do! Async.Sleep 5000
+        let! quota = queryCoordinatorForQuota()
+        Resource.resize workers quota
+} |> Async.Start
+```
+
+`resize` adjusts the internal available count by the delta between old and new limit:
+- **Increasing** capacity immediately unblocks pending acquires from the FIFO queue.
+- **Decreasing** capacity lets current holders finish — `available` may go negative temporarily, meaning no new acquires succeed until enough releases bring it back up.
+
+No-op for unbounded resources.
+
 ## Combining with other decorators
 
 `requiring` composes with other rule-level decorators via `|>`:
 
 ```fsharp
-// distributed rule that also requires a dispatch budget
+// delegated rule that also requires a dispatch budget
 "build:*" => recipe { ... }
     |> requiring dispatchBudget
-    |> distributed executor
+    |> delegated executor
 ```
 
 ## API summary
@@ -80,12 +104,13 @@ When only part of a recipe needs the resource, or when you need more than 1 unit
 |----------|-------|-------------|
 | `Resource.newResource name quantity` | creation | Bounded resource, FIFO, `quantity >= 1` |
 | `Resource.newUnbounded name` | creation | No-op resource, never blocks |
+| `Resource.resize resource newLimit` | runtime | Change capacity dynamically, `newLimit >= 1` |
 | `requiring resource` | rule | Decorator: acquire 1 unit for the entire rule |
 | `withResource resource units body` | recipe | Bracket: acquire N units for a recipe block |
 
 ### Low-level primitives
 
-For code outside of recipes — e.g. inside a `DistributedExecutor` — use the async-level API:
+For code outside of recipes — e.g. inside a `DelegatedExecutor` — use the async-level API:
 
 | Function | Description |
 |----------|-------------|

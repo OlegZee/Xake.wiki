@@ -29,23 +29,29 @@ dotnet fsi build.fsx -- -- build --dryrun
 
 | Flag | Description |
 |------|-------------|
-| `-h`, `--help` | Display help screen including typed variable schema |
+| `-h`, `--help` | Display help screen including typed variable schema. `/h`, `/help`, `/?` and `-?` also work |
 | `-t <count>` | Number of parallel worker threads. Default: CPU core count |
 | `-r <path>` | Override the project root path. Default: current directory |
 | `-ll <level>` | Console log level |
 | `-fl <path>` | Log file path |
 | `-fll <level>` | Log file verbosity level |
 | `-d <name>=<value>` | Define a script variable |
-| `--dryrun` | Print dependency graph and time estimates without building |
+| `--dryrun`, `--dry-run` | Print dependency graph and time estimates without building |
 | `--dump` | Print recorded dependency graph from last build |
 | `--resetdb` | Reset the build database before starting |
 | `--progress`, `-p` | Display progress indicator |
 | `--noprogress`, `-p-` | Disable progress indicator |
 | `-nologo` | Suppress the version banner |
 
+Every short flag also accepts a `/` prefix (`/t`, `/r`, `/ll`, `/fl`, `/fll`, `/d`). An
+unrecognized option is reported as `Option '<name>' is unrecognized` and then skipped — it does
+not stop the build.
+
 ## Log levels
 
-`Silent`, `Quiet`, `Normal`, `Loud`, `Chatty`, `Diag`
+`Silent`, `Quiet`, `Normal`, `Loud`, `Chatty`, `Diag` — see
+[Settings](Reference-%7C-Settings#verbosity-levels) for what each level shows. The names are
+case-sensitive, and an unknown level aborts the run.
 
 ## Target execution order
 
@@ -61,7 +67,16 @@ Use semicolons to run targets in parallel:
 dotnet fsi build.fsx -- -- build;test deploy
 ```
 
-Here `build` and `test` run in parallel, then `deploy` runs after both complete.
+Here `build` and `test` run in parallel, then `deploy` runs after both complete. A `|` works as
+a separator too, which is handy when the shell would eat the semicolon:
+
+```
+dotnet fsi build.fsx -- -- "build|test" deploy
+```
+
+When no target is given at all, Xake logs `No target(s) specified. Defaulting to 'main'` and
+builds `main`. A `want` declared in the script supplies the default instead, but command-line
+targets take precedence over it — unless the script uses `wantOverride`, which wins over both.
 
 > If parallel targets have dependencies between them, Xake serializes the dependent ones automatically.
 

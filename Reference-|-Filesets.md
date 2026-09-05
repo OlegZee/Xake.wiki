@@ -59,7 +59,23 @@ let empty = +"src"
 | `fs - "pattern"` | Add an exclude pattern |
 | `fs @@ "dir"` | Set the base directory |
 | `fs +? (cond, "pattern")` | Conditional include |
+| `fs -? (cond, "pattern")` | Conditional exclude |
+| `fs ++ other` | Combine two filesets |
+| `fs -- other` | Subtract the patterns of another fileset |
 | `+"dir"` | Empty fileset with a base directory |
+
+The builder operations mirror these: `includes`, `excludes`, `basedir`, `join`, `includefile`,
+`excludefile`, `failonempty`, and the conditional pair. Note the two conditionals are **not**
+symmetric — `includesif` takes the condition and the pattern as two arguments, while
+`excludesif` takes them as a tuple:
+
+```fsharp
+fileset {
+    basedir "src"
+    includesif includeTests "test/**/*.fs"
+    excludesif (skipGenerated, "**/*.g.fs")
+}
+```
 
 ## Using in recipes
 

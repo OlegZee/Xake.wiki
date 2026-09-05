@@ -12,10 +12,13 @@ In a recipe:
 
 ```fsharp
 target "version.txt" {
-    let! ver = vars.Version
-    do! writeText ver
+    let! ver = getVar "VERSION"
+    do! writeText (ver |> Option.defaultValue "0.0.0")
 }
 ```
+
+`getVar` returns `string option`; with [typed variables](Reference-%7C-Variables) the value
+arrives already typed and defaulted.
 
 ## copyFrom
 

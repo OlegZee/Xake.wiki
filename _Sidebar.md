@@ -17,6 +17,7 @@
 * [Engine](Reference-%7C-Engine)
 * [Settings](Reference-%7C-Settings)
 * [Command line](Reference-%7C-Command-Line)
+* [Dotnet frameworks](Reference-%7C-Dotnet-Frameworks)
 
 ## Tasks
 
@@ -25,3 +26,4 @@
 * [Cp](Tasks-%7C-Cp)
 * [Rm](Tasks-%7C-Rm)
 * [Misc file tasks](Tasks-%7C-Misc-file-tasks)
+* [Dotnet — csc, fsc, msbuild](Tasks-%7C-Dotnet)

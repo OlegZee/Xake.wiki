@@ -1,25 +1,44 @@
 # Defining rules
 
-Rules map targets to recipes. Add them using the `rules` directive inside `xakeScript`. The `"main"` target is the default entry point when no targets are specified on the command line.
+Rules map targets to recipes. Write them directly in the body of `xakeScript` — no wrapper is
+needed. The `"main"` target is the default entry point when no targets are specified on the
+command line.
 
 ```fsharp
 do xakeScript {
-    rules [
-        "main" <== ["build"; "test"]
+    "main" <== ["build"; "test"]
 
-        command "build" {
-            do! sh "dotnet build src/core -c Release" {}
-        }
+    command "build" {
+        do! sh "dotnet build src/core -c Release" { () }
+    }
 
-        command "test" {
-            do! sh "dotnet test src/tests" {}
-        }
+    command "test" {
+        do! sh "dotnet test src/tests" { () }
+    }
 
-        target "out/version.txt" {
-            let! ver = getVar "VERSION"
-            do! writeText ver
-        }
-    ]
+    target "out/version.txt" {
+        let! ver = getVar "VERSION"
+        do! writeText (ver |> Option.defaultValue "0.0.0")
+    }
+}
+```
+
+> `getVar` returns `string option`, not `string` — see [Variables](Reference-%7C-Variables) for
+> the typed alternative that removes the `Option.defaultValue` dance.
+
+## Rule declaration order
+
+Rules accumulate in reverse declaration order, so when two rules match the same target **the
+last one declared wins**. This matters as soon as a script mixes concrete rules with wildcard
+ones: a catch-all pattern declared *after* a concrete rule silently shadows it.
+
+```fsharp
+do xakeScript {
+    // catch-all first...
+    "(dir:*)/(file:*).(ext:c*)" ..> recipe { return () }
+
+    // ...so that this concrete rule wins for its own target
+    "temp/AssemblyInfo.cs" ..> writeText "[assembly: System.Reflection.AssemblyVersion(\"1.0.0\")]"
 }
 ```
 
@@ -31,7 +50,7 @@ Creates a phony rule that always re-runs. `AlwaysRerun` is added automatically i
 
 ```fsharp
 command "build" {
-    do! sh "dotnet build src/core" {}
+    do! sh "dotnet build src/core" { () }
 }
 
 command "clean" {
@@ -46,7 +65,7 @@ Creates a rule that produces a single file. The recipe runs only when the file i
 ```fsharp
 target "out/version.txt" {
     let! version = getVar "VERSION"
-    do! writeText version
+    do! writeText (version |> Option.defaultValue "0.0.0")
 }
 ```
 
@@ -56,7 +75,7 @@ Creates a rule that produces multiple files from a single recipe. The recipe run
 
 ```fsharp
 targets ["out/netstandard2.0/Xake.dll"; "out/netstandard2.0/Xake.xml"] {
-    do! sh "dotnet build src/core -o out/netstandard2.0" {}
+    do! sh "dotnet build src/core -o out/netstandard2.0" { () }
 }
 ```
 
@@ -76,11 +95,11 @@ Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `com
 ```fsharp
 // operator examples
 "out/app.dll" ..> recipe {
-    do! sh "dotnet build -o out" {}
+    do! sh "dotnet build -o out" { () }
 }
 
 ["out/app.exe"; "out/app.xml"] *..> recipe {
-    do! sh "dotnet publish -o out" {}
+    do! sh "dotnet publish -o out" { () }
 }
 
 "clean" => rm {dir "out"}
@@ -90,7 +109,7 @@ Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `com
 
 Both create phony rules with `AlwaysRerun` that demand a list of targets.
 
-`<==` demands targets in parallel:
+`<==` demands targets in parallel (`<||` is an alias):
 
 ```fsharp
 "main" <== ["build"; "test"]
@@ -110,6 +129,28 @@ Creates a file rule where the pattern is a predicate function instead of a glob:
 (fun name -> name.EndsWith ".generated.cs") ..?> recipe {
     let! target = getTargetFullName()
     do! trace Info "Generating %s" target
+}
+```
+
+## Generating rules
+
+The script body is ordinary F#, so rules can be produced by a loop or spliced in from a list.
+
+```fsharp
+do xakeScript {
+    "main" <== [ for fwk in ["net8.0"; "netstandard2.0"] -> $"out/{fwk}/lib.dll" ]
+
+    // `for` generates one rule per item
+    for fwk in ["net8.0"; "netstandard2.0"] do
+        $"out/{fwk}/lib.dll" ..> recipe {
+            do! sh $"dotnet build src/lib -f {fwk} -o out/{fwk}" { () }
+        }
+
+    // an existing list of rules can be yielded as a whole
+    yield! [
+        command "docs" { do! trace Message "building docs" }
+        command "pack" { do! trace Message "packing" }
+    ]
 }
 ```
 
@@ -148,6 +189,7 @@ A more complex example with multiple groups:
     let! file = getRuleMatch "file"
     let! ext = getRuleMatch "ext"
     // for "src/hello.cs": dir="src", file="hello", ext="cs"
+    return ()
 }
 ```
 
@@ -159,17 +201,35 @@ Groups can span multiple path elements: `"(src:a/**)/bin/*.exe"`.
 
 The `teardown` custom operation specifies targets to run during shutdown. It accepts a list of target names that must be defined as regular rules in the same script.
 
+### Script mode
+
+In `xakeScript` mode, teardown targets run automatically once the build has finished —
+whether it succeeded or failed. No extra call is needed:
+
+```fsharp
+do xakeScript {
+    teardown ["cleanup"]
+
+    "main" => trace Message "building"
+
+    command "cleanup" {
+        do! trace Message "Releasing resources..."
+    }
+}
+```
+
+If a teardown target itself fails, the message is logged and the process exits with code 2 even
+when the build succeeded.
+
 ### Engine mode
 
 In `xakeEngine` mode, teardown targets run sequentially during `StopAsync` after all in-flight tasks complete:
 
 ```fsharp
 let engine = xakeEngine {
-    rules [
-        command "cleanup" {
-            do! trace Message "Releasing resources..."
-        }
-    ]
+    command "cleanup" {
+        do! trace Message "Releasing resources..."
+    }
     teardown ["cleanup"]
     start
 }
@@ -178,23 +238,20 @@ let engine = xakeEngine {
 do! engine.StopAsync()   // runs "cleanup" after in-flight work finishes
 ```
 
-### Script mode
+## Older syntax
 
-In `xakeScript` mode, the teardown target names are stored in `ExecOptions.Teardown` and passed through to `EngineOptions`. To run teardown targets in script mode, use `xakeEngine` with `start`/`StopAsync`, or demand them explicitly after your main build.
-
-## Adding rules — legacy syntax
-
-The `rule`, `rules` with operators, and `phony` custom operations still work but the builder syntax inside `rules [...]` is preferred.
+The `rules`, `rule` and `phony` custom operations predate writing rules directly in the script
+body. They still work, and can be mixed with the current form, but new scripts do not need them.
 
 ```fsharp
 do xakeScript {
     // Single rule via custom operation
-    rule ("build" => recipe { do! sh "dotnet build" {} })
+    rule ("build" => recipe { do! sh "dotnet build" { () } })
 
     // Phony shorthand
     phony "hello" (recipe { do! trace Message "Hi!" })
 
-    // Multiple rules with operators
+    // Multiple rules at once — the wrapper the current syntax replaces
     rules [
         "main" <== ["build"]
         "clean" => rm {dir "out"}

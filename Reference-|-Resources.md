@@ -2,6 +2,9 @@
 
 > Available since Xake 3.2
 
+> Not to be confused with .NET *resource files* (`.resx`) — those are handled by the
+> [resgen and resourceset tasks](Tasks-%7C-Dotnet#resourceset-and-resgen).
+
 Resources limit how many rules can use a shared capability at the same time. A bounded resource permits at most N units concurrently; waiters are served FIFO so no rule starves.
 
 Typical uses: throttling network downloads, serializing `dotnet restore` calls, limiting concurrent database writes.
@@ -25,7 +28,7 @@ The simplest way to attach a resource to a rule. The resource is acquired before
 ```fsharp
 "restore:(project:*)" => recipe {
     let! proj = getRuleMatch "project"
-    do! sh (sprintf "dotnet restore %s" proj) {}
+    do! sh (sprintf "dotnet restore %s" proj) { () }
 } |> requiring restore
 ```
 
@@ -57,9 +60,9 @@ When only part of a recipe needs the resource, or when you need more than 1 unit
     let! pkg = getRuleMatch "pkg"
     // only the download itself is throttled, not the checksum verification after it
     do! withResource downloads 1 (recipe {
-        do! sh (sprintf "curl -O https://example.com/%s.tar.gz" pkg) {}
+        do! sh (sprintf "curl -O https://example.com/%s.tar.gz" pkg) { () }
     })
-    do! sh (sprintf "sha256sum -c %s.tar.gz.sha256" pkg) {}
+    do! sh (sprintf "sha256sum -c %s.tar.gz.sha256" pkg) { () }
 }
 ```
 
@@ -122,4 +125,4 @@ These do **not** touch the CPU slot. Use `withAcquired` over manual `acquire`/`r
 
 ## Complete example
 
-See [`samples/resources.fsx`](https://github.com/AChehre/Xake/blob/dev/samples/resources.fsx) for a runnable script demonstrating all three patterns: download throttling, restore mutex, and DB write serialization.
+See [`samples/resources.fsx`](https://github.com/OlegZee/Xake/blob/dev/samples/resources.fsx) for a runnable script demonstrating all three patterns: download throttling, restore mutex, and DB write serialization.

@@ -29,14 +29,14 @@ recipe {
 recipe {
     // Get the current target file
     let! file = getTargetFile()
-    let fullPath = file.FullName
 
-    // Shortcut for full path
+    // Shortcut for its full path
     let! fullPath = getTargetFullName()
 
     // Get execution options
     let! opts = getCtxOptions()
-    let rootPath = opts.ProjectRoot
+
+    do! trace Info "building %s (%s) under %s" file.Name fullPath opts.ProjectRoot
 }
 ```
 
@@ -65,6 +65,7 @@ These functions return `string option` and record dependencies:
 recipe {
     let! ver = getVar "VERSION"
     let! user = getEnv "USERNAME"
+    do! trace Info "version %A built by %A" ver user
 }
 ```
 
@@ -122,6 +123,7 @@ Recipe supports calling F# `async` and `Task` values directly:
 recipe {
     let! data = someAsyncOperation()
     let! result = someTaskReturningMethod()
+    return result
 }
 ```
 
@@ -185,19 +187,28 @@ recipe {
 Wraps a recipe to intercept exceptions:
 
 ```fsharp
-do! riskyRecipe |> WhenError (fun ex -> defaultValue)
-do! riskyRecipe |> WhenError ignore
+// the handler supplies a replacement result, so bind it with let!
+let! value = riskyRecipe |> WhenError (fun ex -> defaultValue)
+
+// for a recipe that returns unit, the handler must return unit too
+do! riskyUnitRecipe |> WhenError ignore
 ```
 
 ### FailWhen
 
-Raises an exception if the recipe's result meets a condition:
+Raises an exception if the recipe's result meets a condition. It passes the result through, so
+bind it with `let!` — or discard it with `Recipe.Ignore` — rather than `do!`:
 
 ```fsharp
-do! shell {cmd "dir"} |> FailWhen Not0 "Command failed"
-// Shortcut:
-do! shell {cmd "dir"} |> CheckErrorLevel
+let! code = shell {cmd "dir"} |> FailWhen Not0 "Command failed"
+
+// Shortcut, when the exit code itself is not needed:
+do! shell {cmd "dir"} |> CheckErrorLevel |> Recipe.Ignore
 ```
+
+`shell` and `shellCmd` return the exit code instead of failing — see
+[Shell](Tasks-%7C-Shell#builders). `sh` fails on a non-zero exit code by default, so it needs
+none of this.
 
 ## When to define a recipe vs a function
 

@@ -136,10 +136,10 @@ let budget = Resource.newResource "dispatch" 5
 let compileExecutor = makeExecutor budget
 let testExecutor    = makeExecutor budget
 
-rules [
+do xakeScript {
     "build:*" => recipe { ... } |> delegated compileExecutor
     "test:*"  => recipe { ... } |> delegated testExecutor
-]
+}
 ```
 
 Both executors compete for the same 5 slots. Different stores, different dedup, shared budget.

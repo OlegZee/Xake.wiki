@@ -8,14 +8,12 @@ Use the `start` operation inside `xakeEngine`:
 
 ```fsharp
 let engine = xakeEngine {
-    rules [
-        command "build" {
-            do! sh "dotnet build src/core" {}
-        }
-        command "test" {
-            do! sh "dotnet test src/tests" {}
-        }
-    ]
+    command "build" {
+        do! sh "dotnet build src/core" { () }
+    }
+    command "test" {
+        do! sh "dotnet test src/tests" { () }
+    }
     start
 }
 ```
@@ -33,8 +31,10 @@ let engine = XakeEngine.Start(XakeScript(options, rules))
 Call `Demand` to build a target. It returns a `Task`:
 
 ```fsharp
-do! engine.Demand("build") |> Async.AwaitTask
-do! engine.Demand("test") |> Async.AwaitTask
+async {
+    do! engine.Demand("build") |> Async.AwaitTask
+    do! engine.Demand("test") |> Async.AwaitTask
+} |> Async.RunSynchronously
 ```
 
 Pass extra variables per demand:
@@ -53,6 +53,11 @@ Concurrent demands for the same target are serialized — if a build is already 
 do! engine.StopAsync() |> Async.AwaitTask
 ```
 
+Always call it explicitly. `XakeEngine` does declare `IAsyncDisposable`, but only under
+`#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER` — and the published assemblies target
+`net462` and `netstandard2.0`, so the interface is **not** present in the shipped package and
+`use engine = ...` will not stop the engine for you.
+
 ## Teardown targets
 
 Register targets to run during shutdown:
@@ -60,23 +65,10 @@ Register targets to run during shutdown:
 ```fsharp
 let engine = xakeEngine {
     teardown ["cleanup"]
-    rules [
-        command "cleanup" {
-            do! trace Info "Cleaning up..."
-        }
-    ]
+
+    command "cleanup" {
+        do! trace Info "Cleaning up..."
+    }
     start
 }
-```
-
-## IAsyncDisposable
-
-On .NET 5+ and netstandard2.1+, `XakeEngine` implements `IAsyncDisposable`:
-
-```fsharp
-use engine = xakeEngine {
-    rules [ ... ]
-    start
-}
-// engine.DisposeAsync() calls StopAsync()
 ```

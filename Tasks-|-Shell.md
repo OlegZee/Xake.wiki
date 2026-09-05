@@ -9,11 +9,38 @@ Xake provides three builders for running shell commands, each with different def
 Fails on non-zero exit code by default. Returns `unit` for simple `do!` usage.
 
 ```fsharp
-do! sh "dotnet build -c Release" {}
+do! sh "dotnet build -c Release" { () }
 
 do! sh "dotnet" {
     args ["build"; "src/core"; "-c"; "Release"]
     workdir "src"
+}
+```
+
+`{ () }` is the empty settings block. The shorter `{}` also works, but only from F# 9 onward;
+`{ () }` compiles on every SDK the package supports.
+
+### shellCmd — returns the exit code
+
+Same operations as `sh`, but it does **not** fail on a non-zero exit code — it returns the code
+for the caller to inspect.
+
+```fsharp
+let! exitCode = shellCmd "dotnet" { args ["sdk"; "check"] }
+if exitCode <> 0 then
+    do! trace Warning "sdk check reported %i" exitCode
+```
+
+### shell — the command is an operation
+
+The command itself is given by the `cmd` operation rather than as an argument. Like `shellCmd`
+it returns the exit code and does not fail by default.
+
+```fsharp
+let! exitCode = shell {
+    cmd "make"
+    args ["-j4"]
+    workdir "native"
 }
 ```
 
@@ -31,6 +58,10 @@ do! sh "dotnet" {
 | `logprefix "prefix"` | Set a prefix for log messages |
 | `stdout handler` | Attach an additional stdout line handler |
 | `stderr handler` | Attach an additional stderr line handler |
+| `env ("NAME", "value")` / `envs [..]` | Set one or several environment variables |
+| `stdoutlevel f` | Choose the log `Level` for each stdout line |
+| `erroutlevel f` | Choose the log `Level` for each stderr line |
+| `captureOutput dest` | Route output to a file, the log, or a handler (see below) |
 
 ## Capturing output
 
@@ -61,6 +92,35 @@ let! exitCode, lines = sh "git status --porcelain" { result; output }
 // or equivalently:
 let! exitCode, lines = sh "git status --porcelain" { resultAndOutput }
 ```
+
+### captureOutput — routing output
+
+`captureOutput` routes the process output to explicit destinations. Multiple calls accumulate,
+and a list can be passed to add several at once.
+
+```fsharp
+type CaptureStream = Stdout | Stderr | Both
+
+type OutputDest =
+    | ToLog        of CaptureStream * (string -> Level)   // reroute to the Xake log
+    | ToFile       of CaptureStream * string              // write to a file (overwrite)
+    | ToFileAppend of CaptureStream * string              // write to a file (append)
+    | ToHandler    of CaptureStream * (string -> unit)    // call a handler per line
+```
+
+```fsharp
+// stdout to a file, stderr still goes to the log
+do! sh "dotnet build" {
+    captureOutput (ToFile (Stdout, "build.log"))
+}
+
+// both streams appended to one file
+do! sh "dotnet test" {
+    captureOutput (ToFileAppend (Both, "ci.log"))
+}
+```
+
+Routing a stream with `ToLog` replaces its default logging rather than duplicating it.
 
 ## Defining reusable commands
 

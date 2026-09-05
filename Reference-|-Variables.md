@@ -15,15 +15,13 @@ let vars = {|
 do xakeScript {
     varschema vars
 
-    rules [
-        command "build" {
-            let! config  = vars.Config    // string
-            let! version = vars.Version   // string
-            let! threads = vars.Threads   // int
-            let! verbose = vars.Verbose   // bool option
-            do! trace Info "Building %s v%s" config version
-        }
-    ]
+    command "build" {
+        let! config  = vars.Config    // string
+        let! version = vars.Version   // string
+        let! threads = vars.Threads   // int
+        let! verbose = vars.Verbose   // bool option
+        do! trace Info "Building %s v%s" config version
+    }
 }
 ```
 
@@ -127,9 +125,17 @@ Var.string() |> describe "Build configuration"
 Register the variable record with `varschema` inside `xakeScript`:
 
 ```fsharp
+let vars = {|
+    Config = Var.string(description = "Build configuration") |> withDefault "Debug"
+|}
+
 do xakeScript {
     varschema vars
-    rules [ ... ]
+
+    command "build" {
+        let! config = vars.Config
+        do! trace Info "Building %s" config
+    }
 }
 ```
 

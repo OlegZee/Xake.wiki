@@ -1,33 +1,86 @@
 # Introduction
 
-## Creating a script
+Xake needs .NET SDK 8.0 or newer and nothing else — the package comes from NuGet. Save any of
+the scripts below as `build.fsx` and run it with `dotnet fsi build.fsx`.
 
-Save the following as `build.fsx`:
+## 1. Hello world
+
+The smallest useful script: one phony rule that prints a message. `main` is the default target,
+so no arguments are needed.
 
 ```fsharp
-#r "nuget: Xake, 3.0.0"
+#r "nuget: Xake"
 
 open Xake
-open Xake.Tasks
 
 do xakeScript {
-    rules [
-        "main" <== ["hello"]
-
-        command "hello" {
-            do! trace Message "Hello from Xake!"
-        }
-    ]
+    "main" => trace Message "Hello world!"
 }
 ```
 
 Here is what happens:
 
-1. `#r "nuget: Xake, 3.0.0"` — references the Xake NuGet package
+1. `#r "nuget: Xake"` — references the Xake NuGet package
 2. `open Xake` — brings core types and the `xakeScript`, `recipe` computation expressions into scope
 3. `do xakeScript { ... }` — defines and runs the build script
-4. `"main" <== ["hello"]` — declares the default target that demands `hello`
-5. `command "hello" { ... }` — a phony rule that runs every time
+4. `"main" => ...` — a phony rule: it produces no file and runs every time it is demanded
+
+Rules are written directly in the body of `xakeScript`. There is no wrapper to put them in.
+
+## 2. A rule that produces a file
+
+`..>` declares a *file* target. The recipe writes the target file, and `main` demands it —
+targets are built on demand, and only the ones that are actually needed.
+
+```fsharp
+#r "nuget: Xake"
+
+open Xake
+open Xake.Tasks
+
+do xakeScript {
+    "main" => need ["out/hello.txt"]
+
+    "out/hello.txt" ..> writeText "Hello world!"
+
+    "clean" => rm { dir "out" }
+}
+```
+
+```bash
+dotnet fsi build.fsx            # builds "main"
+dotnet fsi build.fsx -- -- clean
+```
+
+## 3. A recipe with dependencies
+
+A `recipe { ... }` is a sequence of steps. Anything it reads through Xake — `readText` here —
+is recorded as a dependency, so the target is rebuilt when, and only when, one of its inputs
+changes.
+
+```fsharp
+#r "nuget: Xake"
+
+open Xake
+open Xake.Tasks
+
+do xakeScript {
+    "main" => need ["out/hello.txt"]
+
+    "out/hello.txt" ..> recipe {
+        // records name.txt as a dependency of this target
+        let! name = readText "name.txt"
+
+        do! trace Info "greeting %s" (name.Trim())
+        do! writeText $"Hello, {name.Trim()}!"
+    }
+
+    "clean" => rm { dir "out" }
+}
+```
+
+Create `name.txt` next to the script and run it twice: the second run reports
+`Skipped main (up to date)`. Change `name.txt` and it rebuilds.
 
 ## Running builds
 
@@ -49,20 +102,22 @@ Pass variables with `-d`:
 dotnet fsi build.fsx -- -- build -d Version=1.2.3
 ```
 
+See [Command Line](Reference-%7C-Command-Line) for the full list of options.
+
 ## Rules and recipes
 
 A **rule** maps a target name or file pattern to a **recipe** — the block of code that builds it.
 
 ```fsharp
-rules [
+do xakeScript {
     // Phony rule: always runs, produces no file
     command "build" {
-        do! sh "dotnet build src/core -c Release" {}
+        do! sh "dotnet build src/core -c Release" { () }
     }
 
     // File rule: runs only when the target file is out of date
     "out/app.exe" ..> recipe {
-        do! sh "dotnet publish -o out" {}
+        do! sh "dotnet publish -o out" { () }
     }
 
     // Dependency rule: demands other targets in parallel
@@ -70,17 +125,32 @@ rules [
 
     // Sequential dependency rule
     "deploy" <<< ["build"; "test"; "package"]
-]
+}
 ```
 
-Recipes track dependencies automatically. When you call `need`, `getFiles`, `getVar`, or `getEnv` inside a recipe, Xake records these as dependencies and skips the target on the next run if nothing changed.
+Recipes track dependencies automatically. When you call `need`, `getFiles`, `readText`,
+`getVar`, or `getEnv` inside a recipe, Xake records these as dependencies and skips the target
+on the next run if nothing changed.
+
+Rules can also be generated, because the script body is ordinary F#:
+
+```fsharp
+do xakeScript {
+    for fwk in ["net8.0"; "netstandard2.0"] do
+        $"out/{fwk}/lib.dll" ..> recipe {
+            do! sh $"dotnet build src/lib -f {fwk} -o out/{fwk}" { () }
+        }
+}
+```
 
 ## Real-world example
 
-Here is a simplified version of Xake's own `build.fsx`:
+Here is a simplified version of Xake's own `build.fsx`. Note the single pattern rule that
+builds every library for every target framework — the target being built tells the recipe which
+is which, through `getRuleMatch`:
 
 ```fsharp
-#r "nuget: Xake, 3.0.0"
+#r "nuget: Xake"
 
 open Xake
 open Xake.Tasks
@@ -90,42 +160,49 @@ let vars = {|
     TestFilter = Var.string(envVar = "FILTER", description = "Test filter clause")
 |}
 
+let frameworks = ["netstandard2.0"]
+let libraries = ["Xake", "src/core"; "Xake.Dotnet", "src/dotnet"]
+
 let dotnet arglist = sh "dotnet" { args arglist; failonerror }
 
 do xakeScript {
     filelog "build.log" Diag
     varschema vars
 
-    rules [
-        "main" <<< ["build"; "test"]
-        "build" <== ["out/netstandard2.0/Xake.dll"]
-        "clean" => rm {dir "out"}
+    "main" <<< ["build"; "test"]
+    "clean" => rm {dir "out"}
 
-        command "test" {
-            let! testFilter = vars.TestFilter
-            let where =
-                match testFilter with
-                | Some clause -> ["--filter"; $"Name~\"{clause}\""]
-                | None -> []
-            do! dotnet <| ["test"; "src/tests"; "-c"; "Release"] @ where
+    "build" <== [ for fwk in frameworks do
+                  for name, _ in libraries -> $"out/{fwk}/{name}.dll" ]
+
+    command "test" {
+        let! testFilter = vars.TestFilter
+        let where = [ for f in Option.toList testFilter -> $"--filter Name~\"{f}\"" ]
+        do! sh "dotnet test src/tests -c Release" { args where; failonerror }
+    }
+
+    // one rule builds them all: which library and which framework is asked for
+    // is read off the target being built
+    targets ["out/(fwk:*)/(lib:*).dll"; "out/(fwk:*)/(lib:*).xml"] {
+        let! framework = getRuleMatch "fwk"
+        let! name = getRuleMatch "lib"
+        let dir = libraries |> List.find (fst >> (=) name) |> snd
+
+        do! dependsOn <| fileset {
+            basedir dir
+            includes $"{name}.fsproj"
+            includes "**/*.fs"
         }
 
-        "out/netstandard2.0/Xake.dll" ..> recipe {
-            do! dependsOn <| fileset {
-                basedir "src/core"
-                includes "Xake.fsproj"
-                includes "**/*.fs"
-            }
-            let! version = vars.Version
-            do! dotnet [
-                "build"; "src/core"
-                "/p:Version=" + version
-                "--configuration"; "Release"
-                "--framework"; "netstandard2.0"
-                "--output"; "./out/netstandard2.0"
-            ]
-        }
-    ]
+        let! version = vars.Version
+        do! dotnet [
+            "build"; dir
+            "/p:Version=" + version
+            "--configuration"; "Release"
+            "--framework"; framework
+            "--output"; $"./out/{framework}"
+        ]
+    }
 }
 ```
 
@@ -155,3 +232,4 @@ See [Filesets](Reference-%7C-Filesets) for the full reference.
 * [Variables](Reference-%7C-Variables) — typed variables for CLI args and environment
 * [Settings](Reference-%7C-Settings) — script configuration options
 * [Command Line](Reference-%7C-Command-Line) — CLI flags and options
+* [Dotnet tasks](Tasks-%7C-Dotnet) — building .NET Framework assemblies with `csc`, `fsc`, `msbuild`

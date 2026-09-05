@@ -69,10 +69,16 @@ let! fullPath = getTargetFullName() // string
 
 ## getTargetFiles
 
-Get all target files for multi-file rules.
+Get all target files for multi-file rules. It returns a `File list`, so destructure it with a
+`match` — the terse `let! [a; b] = ...` form compiles but warns about an incomplete pattern.
 
 ```fsharp
-let! [exeFile; xmlFile] = getTargetFiles()
+let! files = getTargetFiles()
+match files with
+| [exeFile; xmlFile] ->
+    do! trace Info "building %s and %s" exeFile.Name xmlFile.Name
+| _ ->
+    failwith "expected exactly two targets"
 ```
 
 ## getRuleMatch, getRuleMatches
@@ -84,6 +90,7 @@ Extract named capture groups from the rule pattern.
     let! dir = getRuleMatch "dir"
     let! file = getRuleMatch "file"
     let! allMatches = getRuleMatches()  // Map<string,string>
+    do! trace Info "%s/%s.fs (%i matches)" dir file allMatches.Count
 }
 ```
 

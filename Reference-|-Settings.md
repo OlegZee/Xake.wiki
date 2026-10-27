@@ -15,6 +15,10 @@ do xakeScript {
 
 Settings come first, then the rules — both live in the same script body.
 
+The script's operations are applied on top of the [command line](Reference-%7C-Command-Line):
+`consolelog` wins over `-ll`, `filelog` over `-fl`/`-fll`, `rootdir` over `-r` and `var` over a
+`-d` of the same name. `want` is the exception: command-line targets win over it.
+
 ## Operations
 
 ### rules, rule, phony
@@ -51,7 +55,7 @@ wantOverride ["build"; "test"]
 
 ### var
 
-Defines a script variable value.
+Defines a script variable value, as `-d` does on the command line.
 
 ```fsharp
 var "VERSION" "1.0.0"
@@ -65,15 +69,26 @@ Registers a typed variable schema for `--help` output and recipe binding. See [V
 varschema vars
 ```
 
+### ruleMatch
+
+Selects how Xake picks among several rules that match one target. The default, `MostSpecific`,
+builds with the most specific rule. `LastDeclared` restores the order of Xake 3.10 and earlier and
+is **deprecated**. See [Rule selection](Reference-%7C-Rules#rule-selection).
+
+```fsharp
+ruleMatch LastDeclared
+```
+
 ### filelog
 
-Sets the log file name and verbosity level. File logging is off unless this operation is used;
-the level argument is optional and defaults to `Chatty`.
+Sets the log file name and verbosity level. The level argument is optional and defaults to
+`Chatty`. Without this operation the file log is still written: see [Logging](#logging).
 
 ```fsharp
 filelog "build.log" Diag
 filelog "errors.log" Verbosity.Chatty
 filelog "build.log"                     // Chatty
+filelog "build.log" Silent              // no file log
 ```
 
 ### consolelog
@@ -121,6 +136,37 @@ Registers targets to execute during shutdown — after the build in `xakeScript`
 teardown ["cleanup"; "report"]
 ```
 
+### start, engine
+
+End an `xakeEngine` block and return a running engine. `engine` is another name for `start`. See
+[Engine](Reference-%7C-Engine).
+
+## Logging
+
+A script run logs to two places:
+
+| Log | Default | Change it with |
+|-----|---------|----------------|
+| Console | level `Normal` | `consolelog`, `-ll <level>` |
+| File | `build.log` in the current directory, level `Chatty` | `filelog`, `-fl <path>`, `-fll <level>` |
+
+The file log is **on by default**: every `xakeScript` run rewrites `build.log`. Turn it off with
+`filelog "build.log" Silent` (or `-fll Silent`). Add `build.log` to `.gitignore`. An
+`xakeEngine` logs nothing by default.
+
+The file log keeps what the console hides at its default level, such as warnings and the
+`Info` lines of tools. When a build fails with little on the console, read `build.log` first, or
+rerun with `-ll Diag`.
+
+Every logger masks the values of [secret variables](Reference-%7C-Variables#secret-variables)
+as `***`, the console and the file log alike.
+
+### Progress
+
+While a build runs in a terminal, the console shows a progress line: the percentage done, a
+bar, the running tasks as coloured dots and the estimated time left. It is on by default;
+`--noprogress` (`-p-`) turns it off.
+
 ## Verbosity levels
 
 Each level adds message kinds to the one above it:
@@ -135,3 +181,4 @@ Each level adds message kinds to the one above it:
 | `Diag` | adds `Debug` and `Verbose` |
 
 Note that warnings are **not** shown at `Normal`; `Loud` is the first level that includes them.
+The file log's default, `Chatty`, includes them.

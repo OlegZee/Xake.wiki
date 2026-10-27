@@ -20,25 +20,23 @@ target "version.txt" {
 `getVar` returns `string option`; with [typed variables](Reference-%7C-Variables) the value
 arrives already typed and defaulted.
 
-## copyFrom
+## writeTargetBytes
 
-Copies a source file to the current target:
-
-```fsharp
-"bin/app.config" ..> copyFrom "src/App.config"
-```
-
-## copyFile
-
-Copies a file to a specific destination:
+Writes a byte array to the current target file:
 
 ```fsharp
-do! copyFile "src/App.config" "bin/App.exe.config"
+"out/blank.bin" ..> writeTargetBytes (Array.zeroCreate 16)
 ```
+
+## copyFrom, copyFile
+
+`copyFrom` copies a file to the current target, `copyFile` to a given path. Both are described
+on the [Cp](Tasks-%7C-Cp#other-copy-functions) page.
 
 ## readText
 
-Reads the contents of a text file and records a dependency:
+Reads the contents of a text file and records a dependency. The file is demanded first, so a
+file that has a rule is built before it is read:
 
 ```fsharp
 let! content = readText "version.txt"

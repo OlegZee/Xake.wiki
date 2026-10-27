@@ -39,16 +39,17 @@ dotnet fsi build.fsx -- -- build -d Config=Release -d Version=1.0.0
 | `Var.bool` | `OptionalVar<bool>` | Shorthand |
 | `Var.env<'t>` | `OptionalVar<'t>` | Environment variable only |
 | `Var.arg<'t>` | `OptionalVar<'t>` | CLI argument only |
+| `Var.secret<'t>` | `OptionalVar<'t>` | Environment only, secret — see [Secret variables](#secret-variables) |
 
 All factories accept optional named parameters: `?name`, `?cliArg`, `?envVar`, `?description`.
 
-`Var.env` accepts only `?envVar` and `?description`. `Var.arg` accepts only `?cliArg` and `?description`.
+`Var.env` and `Var.secret` accept only `?envVar` and `?description`. `Var.arg` accepts only `?cliArg` and `?description`.
 
 ## Resolution order
 
 Each variable declared with `Var.create` or a typed shorthand resolves from two sources in priority order:
 
-1. **CLI argument** — `-d <name>=<value>`
+1. **Script variable** — `-d <name>=<value>` on the command line, or `var` in the script
 2. **Environment variable** — name auto-derived as `UPPER_SNAKE_CASE`
 
 Auto-derived env var names:
@@ -74,13 +75,17 @@ The `envVar` parameter overrides auto-derivation when specified explicitly.
 
 ### Var.env — environment only
 
-CLI args are never consulted. Useful for secrets that must not appear on the command line.
+CLI args are never consulted.
 
 ```fsharp
 let vars = {|
-    NUGET_KEY = Var.env<string>(description = "NuGet API key") |> withDefault ""
+    PackageFeed = Var.env<string>(envVar = "PACKAGE_FEED", description = "Package feed URL")
 |}
 ```
+
+A `Var.env` value is still recorded in the build database in clear text, so that a change
+rebuilds the targets that read it. For tokens, keys and passwords use
+[`Var.secret`](#secret-variables).
 
 ### Var.arg — CLI only
 
@@ -111,6 +116,8 @@ The result type in a recipe depends on how the variable is declared:
 | `describe "text"` | Add a description shown in `--help` output |
 | `required` | Throw at runtime if no value found |
 | `withDefault value` | Use fallback when CLI and env are absent |
+| `secret` | Keep the value out of the database and the logs |
+| `secretHashed` | Like `secret`, but rebuild when the value changes |
 
 The `description` named parameter on factory methods is equivalent to piping through `describe`.
 
@@ -143,17 +150,65 @@ This enables `--help` output listing all declared variables.
 
 ## Help output
 
-Running with `--help` lists all declared variables:
+Running with `--help` lists all declared variables, sorted by name. For the quick example above:
 
 ```
 Script variables:
-  -d Config=<value> [string], default: "Debug" — Build configuration
-  -d Version=<value> [string] (required)
-  -d Threads=<value> [int], default: 4
-  -d Verbose=<value> [bool]
-  $NUGET_KEY [string], default: "" — NuGet API key
+  -d Config=<value> [string], env: CONFIG, default: "Debug" — Build configuration
+  -d Threads=<value> [int32], env: THREADS, default: 4
+  -d Verbose=<value> [boolean], env: VERBOSE
+  -d Version=<value> [string] (required), env: VERSION
 ```
+
+An environment-only variable is listed by its environment name, `$PACKAGE_FEED [string]`. A
+secret variable is marked "(secret)" and shows no default.
 
 ## Dependency tracking
 
 Variable reads are recorded as dependencies. If a variable's value changes between builds, targets using it will be rebuilt — just like file dependencies.
+
+## Secret variables
+
+> Available since Xake 3.13
+
+A token or a license key must not end up in the build database (`.xake`) or in a log. Mark the
+variable secret:
+
+```fsharp
+let vars = {|
+    AcmeApiToken = Var.secret<string>(envVar = "ACME_API_TOKEN", description = "API token") |> required
+    LicenseKey   = Var.string(cliArg = "licenseKey", envVar = "LICENSE_KEY") |> secret
+    DeployKey    = Var.env<string>(envVar = "DEPLOY_KEY") |> secretHashed
+|}
+
+do xakeScript {
+    varschema vars
+
+    command "publish" {
+        let! token = vars.AcmeApiToken
+        do! sh "tool" { env ("ACME_API_TOKEN", token) }
+    }
+}
+```
+
+* `Var.secret<'t>(envVar = ...)` reads the environment only. `|> secret` works on any variable,
+  before or after `required`/`withDefault`. How the value is resolved does not change.
+* **What the database keeps.** With `secret`, only whether the variable was set, never the value:
+  a rotated token rebuilds nothing, while unset to set (or back) rebuilds. With `secretHashed`,
+  a salted hash (HMAC-SHA256) of the value, so a changed value rebuilds the targets that read it.
+  The rebuild reason names the variable only, for example "Secret variable ACME_API_TOKEN changed".
+* **Masking.** Every logger replaces each secret value of 4 characters or more with `***`: the
+  console, the file log, `--dryrun`, `--dump`, tool output and error messages. Values shorter than
+  4 characters are not masked, and a value a tool transforms (base64, URL-encoded) is not
+  recognised.
+* **`--help`** lists a secret with "(secret)", its name, type and description, never a default.
+* **`-d` is refused** for a `Var.secret`: secret variables come from the environment. For another
+  variable marked `secret`, `-d` is accepted with a warning, because the value is visible in the
+  process list and the shell history.
+* **The name decides.** Once a name is declared secret, a plain `getEnv "ACME_API_TOKEN"` is
+  recorded and masked as a secret too. Declare secrets in `varschema`, so that a clear value an
+  older Xake recorded under that name is replaced by a digest when the database is opened.
+* **Child processes** inherit the environment, so an environment secret reaches tools as it is.
+  A `-d` value reaches a tool only when the script passes it, as with `env` above. Prefer the
+  environment over command-line arguments or msbuild `-p:` properties, which tools echo in their
+  output.

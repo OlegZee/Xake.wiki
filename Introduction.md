@@ -104,6 +104,9 @@ dotnet fsi build.fsx -- -- build -d Version=1.2.3
 
 See [Command Line](Reference-%7C-Command-Line) for the full list of options.
 
+Each run also writes a detailed log to `build.log` in the current directory; see
+[Settings](Reference-%7C-Settings#logging) to change or turn it off.
+
 ## Rules and recipes
 
 A **rule** maps a target name or file pattern to a **recipe** — the block of code that builds it.
@@ -232,4 +235,4 @@ See [Filesets](Reference-%7C-Filesets) for the full reference.
 * [Variables](Reference-%7C-Variables) — typed variables for CLI args and environment
 * [Settings](Reference-%7C-Settings) — script configuration options
 * [Command Line](Reference-%7C-Command-Line) — CLI flags and options
-* [Dotnet tasks](Tasks-%7C-Dotnet) — building .NET Framework assemblies with `csc`, `fsc`, `msbuild`
+* [Dotnet tasks](Tasks-%7C-Dotnet) — compiling C# and F# with `csc` and `fsc`, running `msbuild`

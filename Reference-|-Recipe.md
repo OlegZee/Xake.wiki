@@ -83,6 +83,10 @@ recipe {
 
 This also records dependencies — the current target will be rebuilt if any demanded target changes.
 
+A target is built at most once per run, however many recipes need it. Inside `withResource`, or
+in a rule wrapped with `requiring`, a `need` of a rule target fails; need first, then acquire
+(see [Resources](Reference-%7C-Resources#need-while-a-resource-is-held)).
+
 ## Working with filesets
 
 ```fsharp

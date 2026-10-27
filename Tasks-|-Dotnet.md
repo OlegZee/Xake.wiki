@@ -1,7 +1,8 @@
-# Dotnet tasks — building for the full .NET Framework
+# .NET tasks
 
-`csc`, `fsc`, `msbuild`, `resgen` and `resourceset` compile assemblies for the **full .NET
-Framework**. They ship in the same `Xake` package as the engine, so one reference is enough:
+`Xake.Dotnet` compiles .NET assemblies by calling the compilers directly: `csc` for C#, `fsc`
+for F#, plus `msbuild`, `resourceset` and `resgen`. They ship in the same `Xake` package as the
+engine, so one reference is enough:
 
 ```fsharp
 #r "nuget: Xake"
@@ -10,131 +11,91 @@ open Xake
 open Xake.Dotnet
 ```
 
-These tasks build full-framework binaries on any OS with nothing installed beyond the .NET SDK
-— the compilers come from the SDK and the reference assemblies from NuGet. How the toolchain is
-located, and how to point it somewhere else, is described in
-[Dotnet frameworks](Reference-%7C-Dotnet-Frameworks).
+Out of the box the compilers target **the .NET of the SDK the build runs on** (`net10.0` on SDK
+10.0.x), so a plain block needs nothing but the .NET SDK. `targetfwk` picks another target:
+any `netN.0` the SDK knows, `netstandard2.0`/`2.1`, or a .NET Framework such as `net-4.6.2`.
+Both `csc` and `fsc` compile for .NET Framework from Linux, macOS or Windows: the reference
+assemblies are restored from NuGet on first use.
 
-> **Name collision.** `open Xake.Dotnet` brings `MsbVerbosity` into scope, whose cases
-> `Quiet`, `Normal` and `Diag` shadow the same-named cases of the log `Verbosity`. After that
-> open, `filelog "build.log" Diag` fails to compile. Qualify the log level —
-> `filelog "build.log" Verbosity.Diag` — in any script that opens both namespaces.
+> This page describes Xake 3.13. Before 3.5 the compiler tasks were .NET Framework only and
+> needed `targetfwk`. Both restrictions are gone.
 
-## csc
-
-With no `out`, the compiler writes to the rule's target file:
+## A first look
 
 ```fsharp
-"helloworld.exe" ..> csc {
-    targetfwk "net-4.6.2"
-    src !!"helloworld.cs"
-    grefs ["System.dll"]
+do xakeScript {
+    "main" <== ["out/hello.dll"; "out/legacy.exe"; "out/lib.dll"]
+
+    // C# for the SDK's own .NET; the runtimeconfig makes `dotnet out/hello.dll` start
+    ["out/hello.dll"; "out/hello.runtimeconfig.json"] *..> csc { src !!"src/hello.cs" }
+
+    // C# for .NET Framework 4.6.2, on any OS
+    "out/legacy.exe" ..> csc {
+        targetfwk "net-4.6.2"
+        src !!"src/legacy.cs"
+        grefs ["System.dll"]
+    }
+
+    // F# library for the SDK's own .NET
+    "out/lib.dll" ..> fsc { src !!"src/lib.fs" }
 }
 ```
 
-**`targetfwk` is effectively required.** It selects the framework to compile against, and with
-it the reference assemblies that `grefs` are resolved from. Without it the compiler is invoked
-with no framework references at all; that only happens to work on Windows, where `csc.rsp`
-supplies defaults.
+With no `out`, a compiler task writes the rule's target file.
 
-Setting it also switches the compiler to `/nostdlib+ /noconfig` and adds `mscorlib.dll`.
+## Pages
 
-| Operation | Description |
-|-----------|-------------|
-| `src fileset` | Source files |
-| `out file` | Output file. Defaults to the rule's target |
-| `targetfwk "net-4.6.2"` | Framework to compile against |
-| `target` / `platform` | `Auto\|Exe\|Library\|Module\|WinExe\|...` and `AnyCpu\|X64\|X86\|...` |
-| `ref` / `refs` / `refif` | Assembly references by file |
-| `grefs ["System.dll"]` | Global references, resolved against the framework |
-| `define ["TRACE"]` | Conditional compilation symbols |
-| `resources` / `resourceslist` | Embedded resource sets, see below |
-| `unsafe` | Allow unsafe code |
-| `cscpath "path"` | Use a specific compiler, bypassing discovery |
-| `args [...]` | Extra command-line arguments |
-| `nofailonerror` | Do not fail the build on a non-zero exit code |
+| Page | What it covers |
+|---|---|
+| [Csc](Tasks-%7C-Csc) | the C# task: every operation, record syntax `Csc.compile`, `toolset`, the runtimeconfig |
+| [Fsc](Tasks-%7C-Fsc) | the F# task: implicit `FSharp.Core`, .NET Framework from any host, `Fsc.compile` |
+| [MSBuild and resources](Tasks-%7C-MSBuild-and-Resources) | `msbuild`, `resourceset`, `.resx` embedding, `resgen`, how tool output is logged |
+| [Project descriptions](Tasks-%7C-Project-Descriptions) | `csc { project "xake.project.json" }`: sources, options and references from a JSON file |
+| [Dotnet frameworks](Reference-%7C-Dotnet-Frameworks) | how the SDK, compilers and reference assemblies are found; providers; support matrix |
+| [Dotnet variables](Reference-%7C-Dotnet-Variables) | every script variable the .NET tasks read, and where packages go |
+| [Compiler runner](Advanced-%7C-Compiler-Runner) | `resolve`, the `Csc`/`Fsc` records, `Csc.run`/`Fsc.run` and their options |
+| [Compiler server and jobs](Advanced-%7C-Compiler-Server-and-Jobs) | the Roslyn compiler server, `CSC_SERVER`, `CSC_JOBS`/`FSC_JOBS`, `throttle` |
 
-## fsc
+## Choosing the target framework
 
-Same shape as `csc`, plus `fscver`, `noframework` and `notailcalls`. There is no `fscpath`
-counterpart to `cscpath` — pin the toolchain with `fscver` or the `NETFX` variable instead.
+The first one that is set wins:
 
-```fsharp
-"app.exe" ..> fsc {
-    src (fileset { includes "src/*.fs" })
-    ref !!"bin/FSharp.Core.dll"
-    grefs ["System.dll"; "System.Core.dll"]
-    args ["--utf8output"]
-}
-```
-
-> `fsc` cannot target the full framework through the SDK: it needs a net462-compatible
-> `FSharp.Core`, and the SDK ships only the netstandard2.0 one. Reference an `FSharp.Core.dll`
-> of your own, as `samples/features.fsx` does.
-
-## msbuild
-
-```fsharp
-"build" => msbuild {
-    buildfile "MySolution.sln"
-    target "Rebuild"
-    prop ("Configuration", "Release")
-    maxcpu 0            // one process per processor
-    verbosity Minimal
-}
-```
-
-`target` and `prop` accumulate; `targets` and `props` set the whole list at once. Other
-operations: `toolsversion`, `rspfile`, `nofailonerror`. Verbosity values are
-`Quiet`, `Minimal`, `Normal`, `Detailed`, `Diag` — note these are `MsbVerbosity`, not the log
-level (see the collision note above).
-
-Unlike the compiler tasks, `msbuild` reads only the `NETFX` variable; it has no `targetfwk`.
-
-## resourceset and resgen
-
-`resourceset` describes a set of embedded resources and how they are named:
-
-```fsharp
-let strings = resourceset {
-    prefix "Sample.Application"
-    dynamic true        // derive the rest of the name from the file location
-    files (fileset { includes "**/*.resx" })
-}
-
-"app.dll" ..> csc {
-    targetfwk "net-4.6.2"
-    src !!"src/*.cs"
-    grefs ["System.dll"]
-    resources strings
-}
-```
-
-`resgen` compiles resx files to standalone `.resources`:
-
-```fsharp
-"resources" => resgen { resources strings; targetdir "out" }
-```
-
-> Compiling `.resx` requires `ResXResourceReader`, which lives in `System.Windows.Forms` and
-> exists only on the full framework. The `netstandard2.0` build of the package fails with an
-> explicit message — this works only when the build script itself runs on the full framework.
-
-These are .NET *resource files*. For limiting how many rules run concurrently, see
-[Resources](Reference-%7C-Resources).
-
-## Script variables
-
-| Variable | Effect |
-|----------|--------|
-| `NETFX` | Framework whose **tools** are used, overriding the target framework. The only framework selector `msbuild` reads |
-| `NETFX-TARGET` | Default `targetfwk` for every compiler task that does not set its own |
-| `FSCVER` | F# compiler version `fsc` asks for, when not set per task with `fscver` |
+1. `targetfwk` in the block;
+2. the script variable `NETFX-TARGET`;
+3. the .NET framework of the SDK the build runs on (the SDK a `global.json` in or above the
+   project root selects).
 
 ```bash
-dotnet fsi build.fsx -- -- build -d NETFX-TARGET:net-4.6.2
-dotnet fsi build.fsx -- -- build -d NETFX:mono-4.5
+dotnet fsi build.fsx -- -- build -d NETFX-TARGET:netstandard2.0
 ```
 
-Precedence inside a task is `targetfwk` → `NETFX-TARGET` → none; the toolchain is then `NETFX`
-if set, otherwise the resolved target framework.
+Details, including how to force a particular toolchain, are on
+[Dotnet frameworks](Reference-%7C-Dotnet-Frameworks).
+
+## `sh "dotnet build"` is still fine
+
+None of this is needed to run the SDK yourself. `sh "dotnet build -c Release"` or
+`msbuild { buildfile "My.sln" }` builds a project the usual way. The compiler tasks are for
+builds that want Xake to track each assembly: one rule per output, incremental and parallel.
+
+## Name collision: `MsbVerbosity`
+
+`open Xake.Dotnet` brings `MsbVerbosity` into scope. Its cases `Quiet`, `Normal` and `Diag`
+shadow the same-named cases of the log `Verbosity`, so after that open
+`filelog "build.log" Diag` does not compile. Qualify the log level in any script that opens
+both namespaces:
+
+```fsharp
+filelog "build.log" Verbosity.Diag
+```
+
+## Breaking changes since 3.3
+
+- `Csc settings` is now `Csc.compile settings` (3.4), and `Fsc settings` is now
+  `Fsc.compile settings` (3.5).
+- `CscSettingsType` gained `Toolset`, `Server`, `Project` and `Throttle`, and
+  `FscSettingsType` gained `Project` and `Throttle`. Build them with `{ CscSettings with ... }`
+  (`{ FscSettings with ... }`) and nothing breaks.
+- Do not wrap a compile in `withResource` to limit concurrency. Since 3.10 a `need` inside it
+  fails. Use `CSC_JOBS`/`FSC_JOBS` or `throttle`
+  ([Compiler server and jobs](Advanced-%7C-Compiler-Server-and-Jobs)).

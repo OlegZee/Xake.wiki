@@ -3,7 +3,7 @@
 > Available since Xake 3.2
 
 > Not to be confused with .NET *resource files* (`.resx`) — those are handled by the
-> [resgen and resourceset tasks](Tasks-%7C-Dotnet#resourceset-and-resgen).
+> [resgen and resourceset tasks](Tasks-%7C-MSBuild-and-Resources).
 
 Resources limit how many rules can use a shared capability at the same time. A bounded resource permits at most N units concurrently; waiters are served FIFO so no rule starves.
 
@@ -51,6 +51,9 @@ command "migrate" {
 
 No extra parentheses needed — `=>` and `|>` share the same precedence level.
 
+The whole recipe holds the unit, so a `requiring` rule must not `need` other rule targets; see
+[Need while a resource is held](#need-while-a-resource-is-held).
+
 ### `withResource` — recipe-level bracket
 
 When only part of a recipe needs the resource, or when you need more than 1 unit, use `withResource` inside the recipe body:
@@ -67,6 +70,52 @@ When only part of a recipe needs the resource, or when you need more than 1 unit
 ```
 
 `withResource` yields the CPU slot while waiting, so blocked rules do not pin worker threads.
+
+## Need while a resource is held
+
+> Changed in Xake 3.10. Before, such a `need` was allowed and could hang the build.
+
+Inside `withResource`, and anywhere in a rule wrapped with `requiring`, a `need` (or `needFiles`,
+`dependsOn`) of a target that **has a rule** fails at once:
+
+```
+need inside withResource: target '.../out/app.dll' needs '.../out/gen.cs' while it holds the resource 'compilers'. ...
+```
+
+The reason: a dependency built while the units are held may wait for the same resource. With
+every unit held by a recipe that waits for its dependencies, the build would hang with nothing to
+report. Plain files without a rule are still allowed, and a rule target is refused even when it
+is already built, so the error does not depend on timing.
+
+The fix is to need first, then acquire:
+
+```fsharp
+let compilers = Resource.newResource "compilers" 2
+
+"out/app.dll" ..> recipe {
+    do! need ["out/gen.cs"]                         // dependencies first
+    do! withResource compilers 1 (recipe {          // then only the command
+        do! sh "mytool compile out/gen.cs -o out/app.dll" { () }
+    })
+}
+```
+
+For a `requiring` rule, move the dependencies into a rule of their own, or switch to
+`withResource` around the command only.
+
+`allowNeed body` lifts the check for `body`. Use it only when nothing that `body` needs ever
+takes the held resource, or the build can deadlock:
+
+```fsharp
+do! withResource compilers 1 (allowNeed (recipe {
+    do! need ["out/version.txt"]     // known never to take "compilers"
+    do! sh "mytool compile" { () }
+}))
+```
+
+> For the `csc` and `fsc` tasks, do not wrap the compile in `withResource`: they need their
+> inputs first and then launch the compiler. Limit concurrent compilers with `CSC_JOBS`/`FSC_JOBS`
+> or `throttle` instead, see [Compiler server and jobs](Advanced-%7C-Compiler-Server-and-Jobs).
 
 ## Dynamic resources — `resize`
 
@@ -110,6 +159,7 @@ No-op for unbounded resources.
 | `Resource.resize resource newLimit` | runtime | Change capacity dynamically, `newLimit >= 1` |
 | `requiring resource` | rule | Decorator: acquire 1 unit for the entire rule |
 | `withResource resource units body` | recipe | Bracket: acquire N units for a recipe block |
+| `allowNeed body` | recipe | Lift the "no `need` while a resource is held" check for `body` |
 
 ### Low-level primitives
 

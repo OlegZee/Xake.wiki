@@ -29,9 +29,9 @@ let sourceFiles = fileset {
 
 ```fsharp
 // Create a fileset from a pattern
-let src = ls "src/*.fs"
-// Equivalent
 let src = !! "src/*.fs"
+// Equivalent
+let src' = ls "src/*.fs"
 
 // Add patterns
 let allSrc = !! "src/*.fs" + "common/*.fs"
@@ -45,6 +45,9 @@ let rooted = !! "**/*.fs" @@ "src/core"
 // Conditional add
 let withTests = !! "src/**/*.fs" +? (includeTests, "test/**/*.fs")
 
+// Combine two filesets
+let everything = src + rooted
+
 // Create empty fileset with basedir
 let empty = +"src"
 ```
@@ -57,12 +60,16 @@ let empty = +"src"
 | `ls "pattern"` | Same as `!!` |
 | `fs + "pattern"` | Add an include pattern |
 | `fs - "pattern"` | Add an exclude pattern |
+| `fs ++ "pattern"` | Same as `+` with a pattern |
+| `fs -- "pattern"` | Same as `-` with a pattern |
+| `fs1 + fs2` | Combine two filesets |
 | `fs @@ "dir"` | Set the base directory |
-| `fs +? (cond, "pattern")` | Conditional include |
+| `fs +? (cond, "pattern")` | Conditional include (also `fs +? (cond, otherFileset)`) |
 | `fs -? (cond, "pattern")` | Conditional exclude |
-| `fs ++ other` | Combine two filesets |
-| `fs -- other` | Subtract the patterns of another fileset |
 | `+"dir"` | Empty fileset with a base directory |
+
+`++` and `--` take a pattern string, not another fileset. To combine two filesets use `+`, or
+`join` in the builder.
 
 The builder operations mirror these: `includes`, `excludes`, `basedir`, `join`, `includefile`,
 `excludefile`, `failonempty`, and the conditional pair. Note the two conditionals are **not**

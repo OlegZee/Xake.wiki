@@ -16,13 +16,16 @@ dotnet fsi build.fsx
 dotnet fsi build.fsx -- -- clean build test
 
 # Run targets in parallel using semicolons
-dotnet fsi build.fsx -- -- build;test
+dotnet fsi build.fsx -- -- "build;test"
 
 # Pass variables
 dotnet fsi build.fsx -- -- build -d Version=1.2.3
 
 # Dry run
 dotnet fsi build.fsx -- -- build --dryrun
+
+# Why does this rule build that file?
+dotnet fsi build.fsx -- -- -d EXPLAIN_RULE=out/app.dll
 ```
 
 ## Options
@@ -32,26 +35,35 @@ dotnet fsi build.fsx -- -- build --dryrun
 | `-h`, `--help` | Display help screen including typed variable schema. `/h`, `/help`, `/?` and `-?` also work |
 | `-t <count>` | Number of parallel worker threads. Default: CPU core count |
 | `-r <path>` | Override the project root path. Default: current directory |
-| `-ll <level>` | Console log level |
-| `-fl <path>` | Log file path |
-| `-fll <level>` | Log file verbosity level |
+| `-ll <level>` | Console log level. Default: `Normal` |
+| `-fl <path>` | Log file path. Default: `build.log` |
+| `-fll <level>` | Log file verbosity level. Default: `Chatty` |
 | `-d <name>=<value>` | Define a script variable |
 | `--dryrun`, `--dry-run` | Print dependency graph and time estimates without building |
 | `--dump` | Print recorded dependency graph from last build |
 | `--resetdb` | Reset the build database before starting |
-| `--progress`, `-p` | Display progress indicator |
+| `--progress`, `-p` | Display progress indicator (the default) |
 | `--noprogress`, `-p-` | Disable progress indicator |
 | `-nologo` | Suppress the version banner |
 
-Every short flag also accepts a `/` prefix (`/t`, `/r`, `/ll`, `/fl`, `/fll`, `/d`). An
-unrecognized option is reported as `Option '<name>' is unrecognized` and then skipped — it does
-not stop the build.
+Option names are not case-sensitive (`-LL` works as `-ll`). Every short flag also accepts a `/`
+prefix (`/t`, `/r`, `/ll`, `/fl`, `/fll`, `/d`). An unrecognized option is reported as
+`Option '<name>' is unrecognized` and then skipped — it does not stop the build.
+
+Operations in the script win over these options: `consolelog` over `-ll`, `filelog` over
+`-fl`/`-fll`, `rootdir` over `-r`, `var` over `-d`. See [Settings](Reference-%7C-Settings).
 
 ## Log levels
 
 `Silent`, `Quiet`, `Normal`, `Loud`, `Chatty`, `Diag` — see
-[Settings](Reference-%7C-Settings#verbosity-levels) for what each level shows. The names are
-case-sensitive, and an unknown level aborts the run.
+[Settings](Reference-%7C-Settings#verbosity-levels) for what each level shows. The level names
+are case-sensitive. An unknown level does not stop the run: Xake prints
+
+```
+Failed to parse 'console verbosity' due to invalid verbosity: diag. Expected one of Silent | Quiet | Normal | Loud | Chatty | Diag
+```
+
+and keeps the previous level.
 
 ## Target execution order
 
@@ -64,11 +76,11 @@ dotnet fsi build.fsx -- -- build test deploy
 Use semicolons to run targets in parallel:
 
 ```
-dotnet fsi build.fsx -- -- build;test deploy
+dotnet fsi build.fsx -- -- "build;test" deploy
 ```
 
-Here `build` and `test` run in parallel, then `deploy` runs after both complete. A `|` works as
-a separator too, which is handy when the shell would eat the semicolon:
+Here `build` and `test` run in parallel, then `deploy` runs after both complete. Quote the group,
+because most shells treat `;` as the end of a command. A `|` works as a separator too:
 
 ```
 dotnet fsi build.fsx -- -- "build|test" deploy
@@ -78,7 +90,8 @@ When no target is given at all, Xake logs `No target(s) specified. Defaulting to
 builds `main`. A `want` declared in the script supplies the default instead, but command-line
 targets take precedence over it — unless the script uses `wantOverride`, which wins over both.
 
-> If parallel targets have dependencies between them, Xake serializes the dependent ones automatically.
+> If parallel targets have dependencies between them, Xake serializes the dependent ones
+> automatically, and a target asked for twice is built once.
 
 ## Variables
 
@@ -88,16 +101,31 @@ Pass variables with `-d`:
 dotnet fsi build.fsx -- -- build -d Version=1.2.3 -d Config=Release
 ```
 
-Both `=` and `:` separators work: `-d Version=1.2.3` and `-d Version:1.2.3`.
+Both `=` and `:` separators work: `-d Version=1.2.3` and `-d Version:1.2.3`. Variable names are
+case-sensitive.
 
 When a script uses [typed variables](Reference-%7C-Variables) with `varschema`, `--help` lists all declared variables:
 
 ```
 Script variables:
-  -d Config=<value> [string], default: "Debug" — Build configuration
-  -d Version=<value> [string] (required)
+  $ACME_API_TOKEN [string] (required) (secret) — API token
+  -d Config=<value> [string], env: CONFIG, default: "Debug" — Build configuration
   $NUGET_KEY [string] — NuGet API key
+  -d Version=<value> [string] (required), env: VERSION
 ```
+
+A secret variable shows "(secret)" and never a default. A `-d` for a variable declared with
+`Var.secret` is refused, because secret variables come from the environment; a `-d` for another
+variable marked `secret` is accepted with a warning. See
+[Secret variables](Reference-%7C-Variables#secret-variables).
+
+### Variables Xake reads itself
+
+| Variable | Effect |
+|----------|--------|
+| `-d EXPLAIN_RULE=<target>` | Print the rules that match the target, their specificity and the winner. See [Rule selection](Reference-%7C-Rules#explaining-the-choice) |
+
+The .NET tasks read more variables; see [Dotnet variables](Reference-%7C-Dotnet-Variables).
 
 ## Build database
 
@@ -107,4 +135,12 @@ The `.xake` file in the project root stores the dependency graph and build state
 * `--dump` — shows all recorded dependencies from the last build
 * `--resetdb` — clears the database, forcing a full rebuild
 
-> Delete `.xake` manually if you observe stale build behavior after changing your script.
+Neither `--dump` nor `--dryrun` shows the values of secret variables: the database holds only
+whether a secret is set, or a salted hash of it.
+
+The database format is `0.6` since Xake 3.13. Databases of formats `0.4` and `0.5`, written by
+earlier releases, are read and upgraded when opened; older ones are discarded. An older Xake
+that meets a `0.6` database discards it and rebuilds everything.
+
+> Do not commit `.xake`. Delete it, or run with `--resetdb`, if you observe stale build behavior
+> after changing your script.

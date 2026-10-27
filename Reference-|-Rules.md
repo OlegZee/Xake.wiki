@@ -26,21 +26,7 @@ do xakeScript {
 > `getVar` returns `string option`, not `string` — see [Variables](Reference-%7C-Variables) for
 > the typed alternative that removes the `Option.defaultValue` dance.
 
-## Rule declaration order
-
-Rules accumulate in reverse declaration order, so when two rules match the same target **the
-last one declared wins**. This matters as soon as a script mixes concrete rules with wildcard
-ones: a catch-all pattern declared *after* a concrete rule silently shadows it.
-
-```fsharp
-do xakeScript {
-    // catch-all first...
-    "(dir:*)/(file:*).(ext:c*)" ..> recipe { return () }
-
-    // ...so that this concrete rule wins for its own target
-    "temp/AssemblyInfo.cs" ..> writeText "[assembly: System.Reflection.AssemblyVersion(\"1.0.0\")]"
-}
-```
+A target is built at most once per run, however many rules or command-line arguments ask for it.
 
 ## Rule types
 
@@ -197,6 +183,87 @@ Groups can span multiple path elements: `"(src:a/**)/bin/*.exe"`.
 
 > **Note:** `**` in rule patterns does not match an empty directory segment, unlike filesets.
 
+Patterns may point outside the project root with `..`, for example `"../sibling/(name:*).dll"`.
+
+Phony rules take patterns too: `"test:(suite:*)" => recipe { ... }` serves `test:unit`,
+`test:integration` and so on, and `getRuleMatch "suite"` returns the matched part.
+
+## Rule selection
+
+> Changed in Xake 3.10.1. Before, the last declared matching rule won.
+
+When more than one rule matches a target, Xake builds it with the **most specific** one.
+Declaration order does not matter, so a general rule may come before or after a concrete one:
+
+```fsharp
+do xakeScript {
+    "main" => need ["out/release/app.txt"; "out/obf/app.txt"]
+
+    // the general rule...
+    "out/(cfg:*)/(name:*).txt" ..> writeText "general"
+    // ...and the concrete one: it wins for out/obf/*.txt, wherever it is declared
+    "out/obf/(name:*).txt"     ..> writeText "obfuscated"
+}
+```
+
+The winner is chosen by comparing, in order:
+
+1. **Literal characters** — characters that are neither a wildcard nor named-group syntax
+   (`/`, dots, fixed names like `obf`). More literal text wins.
+2. **Fewer `**`** — `**` crosses `/`, so a pattern that uses it is less specific.
+3. **Fewer and tighter wildcards** — `?` (one character) is tighter than `*`. A named group
+   `(name:*)` counts exactly like the bare `*` inside it.
+
+Examples: `out/(b:*)/obf/...` beats `out/(b:*)/(cfg:*)/...` (more literals); `a/*/x.dll` beats
+`a/**/x.dll` (no `**`); `a/?.dll` beats `a/*.dll` (`?` is tighter). A conditional rule (`..?>`)
+has no pattern to measure and loses to every pattern rule that matches.
+
+### Ties
+
+When two *different* patterns tie on all three counts, the **last declared** one wins and Xake
+logs a warning naming both patterns:
+
+```
+[WARN] Ambiguous rules for '.../out/x/a.dat': 'out/x/*.dat' and 'out/*/a.dat' have equal specificity ...
+```
+
+The warning is logged at `Warning` level, which the console does not show at the default `Normal`
+level. Look for it in `build.log`, or run with `-ll Loud`.
+
+Two rules with the *same* pattern string are the ordinary override idiom: the last one wins
+silently.
+
+### Explaining the choice
+
+`-d EXPLAIN_RULE=<target>` prints every rule that matches that target, with its specificity and
+the winner marked:
+
+```
+dotnet fsi build.fsx -- -- -d EXPLAIN_RULE=out/obf/app.txt
+```
+
+```
+Rule candidates for '/home/me/proj/out/obf/app.txt' (most specific wins):
+  -> out/obf/(name:*).txt                             {lit=12, **=0, wc=2}
+     out/(cfg:*)/(name:*).txt                         {lit=9, **=0, wc=4}
+```
+
+The value may be the target name, its full path or the end of its path.
+
+### The old order: `ruleMatch LastDeclared`
+
+A script that relied on declaration order can restore it for a while:
+
+```fsharp
+do xakeScript {
+    ruleMatch LastDeclared      // deprecated: the last declared matching rule wins
+    // ... rules ...
+}
+```
+
+It is a migration aid and is **deprecated**. Make the intended rule more specific instead. The
+default is `ruleMatch MostSpecific`.
+
 ## Teardown rules
 
 The `teardown` custom operation specifies targets to run during shutdown. It accepts a list of target names that must be defined as regular rules in the same script.
@@ -235,7 +302,7 @@ let engine = xakeEngine {
 }
 
 // ... use engine ...
-do! engine.StopAsync()   // runs "cleanup" after in-flight work finishes
+do! engine.StopAsync() |> Async.AwaitTask   // runs "cleanup" after in-flight work finishes
 ```
 
 ## Older syntax

@@ -10,7 +10,8 @@ Copies files, directories, and filesets to another location.
 do! cp {file "bin/*.exe"; todir "deploy"}
 ```
 
-> The `file` option accepts file masks.
+> The `file` option accepts file masks. Files from a `file` source are always copied flat,
+> into `todir` itself.
 
 ## Copy a directory
 
@@ -30,8 +31,6 @@ Copies files without preserving directory structure:
 do! cp {dir "bin"; todir "deploy"; flatten}
 ```
 
-> `flatten` is automatically enabled when using `file`.
-
 ## Using filesets
 
 The most flexible way to define copy behavior:
@@ -49,18 +48,50 @@ do! cp {
 
 `cp` preserves directory structure relative to the fileset's `basedir`.
 
+## Several sources in one block
+
+> Since Xake 3.10.1. Before, each `dir`/`file`/`files` replaced the previous one.
+
+`dir`, `file` and `files` may repeat and combine. Sources are copied in the order written, each
+keeping its own path rule: a `file` source is flattened, `dir` and `files` keep their relative
+paths unless `flatten` is set.
+
+```fsharp
+do! cp {
+    dir "bin"
+    dir "content"
+    file "README.md"
+    todir "deploy"
+}
+```
+
+Existing files are not overwritten unless `overwrite` is given.
+
 ## Operations
 
 | Operation | Description |
 |-----------|-------------|
-| `file "mask"` | Copy files matching the mask |
+| `file "mask"` | Copy files matching the mask, flat |
 | `dir "path"` | Copy a directory recursively |
 | `files fileset` | Copy files from a fileset |
 | `todir "path"` | Target directory |
-| `flatten` | Do not preserve directory structure |
+| `flatten` | Do not preserve directory structure of `dir` and `files` sources |
 | `verbose` | Log each copied file |
 | `overwrite` | Overwrite existing files |
 | `dryrun` | Log without copying |
+
+Every copied file is recorded as a dependency of the target being built.
+
+## The settings record
+
+Code that builds the settings as a record calls `Cp` with a `CpArgs`. Since 3.10.1 the sources
+are one list, `sources`, in place of the `dir`, `file` and `files` fields:
+
+```fsharp
+do! Cp { CpArgs.Default with sources = [CpSource.Dir "bin"; CpSource.File "README.md"]; todir = "deploy" }
+```
+
+Qualify the cases (`CpSource.Dir`): `Dir` and `File` are also cases of `RmTarget`.
 
 ## Other copy functions
 

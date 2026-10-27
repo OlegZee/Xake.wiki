@@ -4,7 +4,7 @@
 
 ## Starting an engine
 
-Use the `start` operation inside `xakeEngine`:
+Use the `start` operation (or its other name, `engine`) at the end of `xakeEngine`:
 
 ```fsharp
 let engine = xakeEngine {
@@ -24,7 +24,9 @@ Or start from an assembled `XakeScript`:
 let engine = XakeEngine.Start(XakeScript(options, rules))
 ```
 
-> `xakeEngine` has `IgnoreCommandLine = true`, `NoPersist = true`, and silent logging by default.
+> `xakeEngine` ignores the command line, keeps no `.xake` database, shows no progress line and
+> logs nothing by default — neither to the console nor to `build.log`. Add `consolelog` or
+> `filelog` to the block to see the log.
 
 ## Demanding targets
 

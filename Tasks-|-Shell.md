@@ -54,7 +54,6 @@ let! exitCode = shell {
 | `workdir "path"` | Set the working directory |
 | `failonerror` | Fail the build on non-zero exit code |
 | `useclr` | Run under mono on non-Windows platforms |
-| `env ("NAME", "value")` | Set an environment variable |
 | `logprefix "prefix"` | Set a prefix for log messages |
 | `stdout handler` | Attach an additional stdout line handler |
 | `stderr handler` | Attach an additional stderr line handler |
@@ -62,6 +61,23 @@ let! exitCode = shell {
 | `stdoutlevel f` | Choose the log `Level` for each stdout line |
 | `erroutlevel f` | Choose the log `Level` for each stderr line |
 | `captureOutput dest` | Route output to a file, the log, or a handler (see below) |
+
+### Arguments are not quoted
+
+`args` and `arg` are joined with a space as they are; Xake adds no quotes. An argument that
+contains spaces, such as a path, needs quotes from the script:
+
+```fsharp
+let file = "My Documents/report.txt"
+do! sh "cat" { arg $"\"{file}\"" }
+```
+
+### Secrets in the settings
+
+The settings of a command, including `args` and `env`, are logged at `Debug` level. The values of
+[secret variables](Reference-%7C-Variables#secret-variables) are masked as `***` there and in the
+tool's output. Pass secrets through `env`/`envs` rather than `args`: the tool itself may echo its
+arguments in a form Xake does not recognise.
 
 ## Capturing output
 
@@ -111,16 +127,24 @@ type OutputDest =
 ```fsharp
 // stdout to a file, stderr still goes to the log
 do! sh "dotnet build" {
-    captureOutput (ToFile (Stdout, "build.log"))
+    captureOutput (ToFile (Stdout, "out/dotnet-build.txt"))
 }
 
 // both streams appended to one file
 do! sh "dotnet test" {
-    captureOutput (ToFileAppend (Both, "ci.log"))
+    captureOutput (ToFileAppend (Both, "out/ci.txt"))
+}
+
+// a handler per line, and several destinations at once
+do! sh "dotnet --list-sdks" {
+    captureOutput [ToHandler (Stdout, printfn "SDK: %s"); ToLog (Stderr, fun _ -> Warning)]
 }
 ```
 
 Routing a stream with `ToLog` replaces its default logging rather than duplicating it.
+`ToFile`, `ToFileAppend` and `ToHandler` only add a destination. `ToFile` truncates the file,
+`ToFileAppend` appends to it; the file is closed when the process exits. Do not name the file
+`build.log`: that is the default [file log](Reference-%7C-Settings#logging).
 
 ## Defining reusable commands
 
@@ -141,8 +165,14 @@ On Windows, commands that are not `.exe` files are automatically wrapped with `c
 `sh` fails on non-zero exit code by default. `shell` and `shellCmd` do not — use `failonerror` to opt in, or check the exit code manually:
 
 ```fsharp
-// Explicit error check
-do! shell {cmd "make"} |> FailWhen Not0 "make failed"
-// or
-do! shell {cmd "make"} |> CheckErrorLevel
+// Simplest: let the task fail
+do! shell {cmd "make"; failonerror} |> Recipe.Ignore
+
+// Explicit check; FailWhen passes the exit code through, so bind it with let!
+let! code = shell {cmd "make"} |> FailWhen Not0 "make failed"
+
+// or discard it
+do! shell {cmd "make"} |> CheckErrorLevel |> Recipe.Ignore
 ```
+
+`shell` and `shellCmd` return the exit code, so `do!` needs `Recipe.Ignore` after them.

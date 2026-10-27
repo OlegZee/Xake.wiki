@@ -185,6 +185,10 @@ These are orthogonal. The executor's dedup is the one that spans machines.
     |> delegated executor
 ```
 
+The recipe of a `requiring` rule holds the resource from start to end, so it must not `need`
+another rule target; such a `need` fails since Xake 3.10. See
+[Resources](Reference-%7C-Resources#need-while-a-resource-is-held).
+
 ## Samples
 
 Build the library first: `dotnet fsi build.fsx -- -- build`

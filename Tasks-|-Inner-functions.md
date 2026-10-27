@@ -83,7 +83,8 @@ match files with
 
 ## getRuleMatch, getRuleMatches
 
-Extract named capture groups from the rule pattern.
+Extract named capture groups from the rule pattern. They work for file and phony rules alike;
+`getRuleMatch` returns `""` when the pattern has no group of that name.
 
 ```fsharp
 "(dir:*)/(file:*).fs" ..> recipe {
@@ -112,7 +113,9 @@ Gets an environment variable value and records a dependency.
 let! user = getEnv "USERNAME"  // string option
 ```
 
-> For new code, prefer [typed variables](Reference-%7C-Variables) with `Var.env`.
+> For new code, prefer [typed variables](Reference-%7C-Variables) with `Var.env`. A name
+> declared secret is recorded and masked as a
+> [secret](Reference-%7C-Variables#secret-variables) even when read with `getEnv` or `getVar`.
 
 ## getCtxOptions
 
@@ -130,3 +133,15 @@ Forces the target to rebuild regardless of dependencies.
 ```fsharp
 do! alwaysRerun()
 ```
+
+## withResource, allowNeed, runDetached
+
+Concurrency helpers, described on [Resources](Reference-%7C-Resources) and
+[Delegated](Reference-%7C-Delegated):
+
+```fsharp
+do! withResource downloads 1 (recipe { do! sh "curl -O https://example.com/a.zip" { () } })
+do! runDetached (recipe { do! awaitRemoteResult() })
+```
+
+`need` of a rule target inside `withResource` fails; `allowNeed` lifts that check for a block.

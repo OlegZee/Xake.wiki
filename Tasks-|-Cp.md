@@ -33,7 +33,14 @@ do! cp {dir "bin"; todir "deploy"; flatten}
 
 ## Using filesets
 
-The most flexible way to define copy behavior:
+> Since Xake 4.0. A fileset or a mask string can stand on its own line in the block.
+
+```fsharp
+do! cp { !!"bin/*.dll" -- "bin/*.Tests.dll"; "README.md"; todir "deploy" }
+```
+
+A fileset entry is the same as `files`, a string entry the same as `file` (flat). Entries mix
+with the operations in any order. The longer form gives full control of the fileset:
 
 ```fsharp
 do! cp {
@@ -74,6 +81,8 @@ Existing files are not overwritten unless `overwrite` is given.
 | `file "mask"` | Copy files matching the mask, flat |
 | `dir "path"` | Copy a directory recursively |
 | `files fileset` | Copy files from a fileset |
+| `!!"mask" -- "mask"` (4.0) | A fileset on its own line, same as `files` |
+| `"mask"` (4.0) | A string on its own line, same as `file "mask"` |
 | `todir "path"` | Target directory |
 | `flatten` | Do not preserve directory structure of `dir` and `files` sources |
 | `verbose` | Log each copied file |

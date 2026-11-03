@@ -26,6 +26,21 @@ do! rm {dir "out"}
 
 ## Delete a fileset
 
+> Since Xake 4.0. A fileset or a mask string can stand on its own line in the block.
+
+```fsharp
+do! rm { !!"out/*.*" -- "out/keep.txt" }
+```
+
+A string entry is a file mask, like `file`; use `dir` for directories. Entries mix with the
+operations in any order:
+
+```fsharp
+do! rm { dir "obj"; !!"out/**/*.cache"; "*.tmp"; verbose }
+```
+
+The longer form with `files` still works:
+
 ```fsharp
 do! rm {
     files (fileset {
@@ -65,6 +80,8 @@ do! rm {dir "out"; verbose}
 | `file "mask"` | Delete files matching the mask |
 | `dir "path"` | Delete a directory recursively (a mask selects several) |
 | `files fileset` | Delete files from a fileset |
+| `!!"mask" -- "mask"` (4.0) | A fileset on its own line: delete its files |
+| `"mask"` (4.0) | A string on its own line: same as `file "mask"` |
 | `verbose` | Log each deleted item |
 
 Paths are relative to the project root.

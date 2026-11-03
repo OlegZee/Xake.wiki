@@ -58,7 +58,7 @@ rule adds `AlwaysRerun`. See [Typed targets](Reference-%7C-Typed-Targets#phony--
 ## Shorter `rm` and `cp`
 
 A fileset or a mask string can stand on its own line in `rm` and `cp`; the old forms still work.
-See [Tasks | Rm](Tasks-|-Rm) and [Tasks | Cp](Tasks-|-Cp).
+See [Tasks | Rm](Tasks-%7C-Rm) and [Tasks | Cp](Tasks-%7C-Cp).
 
 ```fsharp
 do! rm { !!"out/*.*" -- "out/keep.txt" }

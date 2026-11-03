@@ -9,7 +9,7 @@ open Xake
 open Xake.Tasks
 
 do xakeScript {
-    "main" <== ["build"; "test"]
+    command "main" { do! need ["build"; "test"] }
 
     command "build" {
         do! sh "dotnet build src/core -c Release" { () }
@@ -19,7 +19,7 @@ do xakeScript {
         do! sh "dotnet test src/tests" { () }
     }
 
-    "clean" => rm {dir "out"}
+    command "clean" { do! rm {dir "out"} }
 }
 ```
 

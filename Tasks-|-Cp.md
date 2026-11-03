@@ -117,5 +117,5 @@ do! copyFile "src/App.config" "bin/App.exe.config"
 Copies a file to the current target:
 
 ```fsharp
-"bin/app.config" ..> copyFrom "src/App.config"
+target "bin/app.config" { do! copyFrom "src/App.config" }
 ```

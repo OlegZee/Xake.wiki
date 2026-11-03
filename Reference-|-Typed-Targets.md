@@ -4,7 +4,8 @@
 its groups as the fields of an F# record. The rule reads them as `m.fwk` instead of
 `getRuleMatch "fwk"`, and the same value generates the paths other rules `need`. A misspelt group is
 a compile error, and a record that disagrees with the pattern fails when the script starts. The
-string API (`..>`, `getRuleMatch`, `target`) is not deprecated and keeps working.
+string API (`target`, `command`, `getRuleMatch`, and the older operators `..>` and `=>`) is not
+deprecated and keeps working.
 
 ```fsharp
 open Xake
@@ -37,9 +38,9 @@ do xakeScript {
 Full guide, with all forms, error messages and the migration from the string API:
 [typed-targets.md](https://github.com/OlegZee/Xake/blob/dev/docs/typed-targets.md).
 
-## Phony `=>` and `Command`
+## Phony `Command` and the older `=>`
 
-Not a deprecation: in 4.0 `=>` compiles without a warning and behaves as before. The direction is
-that `Command` (the typed `Command<'G>`, or the string `command "name" { }`) replaces phony rules.
+`Command` (the typed `Command<'G>`, or the string `command "name" { }`) is the phony rule of 4.0.
+Not a deprecation of the operator: in 4.0 `=>` compiles without a warning and behaves as before.
 Moving a `=>` rule to a command **adds `AlwaysRerun`**, so a rule that relied on skipping stays a
 `=>` for now.

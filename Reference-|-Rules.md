@@ -6,7 +6,7 @@ command line.
 
 ```fsharp
 do xakeScript {
-    "main" <== ["build"; "test"]
+    command "main" { do! need ["build"; "test"] }
 
     command "build" {
         do! sh "dotnet build src/core -c Release" { () }
@@ -76,11 +76,13 @@ The builder syntax shown above has equivalent operator forms:
 | `targets ["a";"b"] { ... }` | `["a";"b"] *..> recipe { ... }` | `MultiFileRule` |
 | — | `"name" => recipe { ... }` | `PhonyRule` without `AlwaysRerun` |
 
-Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `command` which adds it automatically. Use `=>` for one-off actions like `"clean" => rm {dir "out"}` where re-run tracking is not needed.
+Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `command` which adds it automatically. A phony `=>` rule that wrote nothing to the dependency record could be skipped on a later run; a `command` never is. Keep `=>` only where a rule must be allowed to skip.
 
 > **Direction (4.0).** `=>` still compiles without a warning, but `command` (and the typed
-> `Command<'G>`, see [Typed targets](Reference-%7C-Typed-Targets#phony--and-command)) is meant to
+> `Command<'G>`, see [Typed targets](Reference-%7C-Typed-Targets#phony-command-and-the-older-)) is meant to
 > replace phony rules. Moving a `=>` rule to a command adds `AlwaysRerun`.
+
+The operator forms are still supported and are not deprecated. The older equivalents of the rules above:
 
 ```fsharp
 // operator examples
@@ -95,19 +97,23 @@ Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `com
 "clean" => rm {dir "out"}
 ```
 
-### Dependency rules — `<==` and `<<<`
+### Dependency rules
 
-Both create phony rules with `AlwaysRerun` that demand a list of targets.
+A command whose body only demands other targets is a dependency rule. `need` demands them in
+parallel, `needSequentially` one after another:
 
-`<==` demands targets in parallel (`<||` is an alias):
+```fsharp
+command "main" { do! need ["build"; "test"] }
+
+command "deploy" { do! needSequentially ["build"; "test"; "package"] }
+```
+
+The older operators `<==` (parallel, `<||` is an alias) and `<<<` (sequential) still work and are
+not deprecated. Both create phony rules with `AlwaysRerun`, so they behave exactly like the
+commands above:
 
 ```fsharp
 "main" <== ["build"; "test"]
-```
-
-`<<<` demands targets sequentially, one after another:
-
-```fsharp
 "deploy" <<< ["build"; "test"; "package"]
 ```
 
@@ -128,11 +134,11 @@ The script body is ordinary F#, so rules can be produced by a loop or spliced in
 
 ```fsharp
 do xakeScript {
-    "main" <== [ for fwk in ["net8.0"; "netstandard2.0"] -> $"out/{fwk}/lib.dll" ]
+    command "main" { do! need [ for fwk in ["net8.0"; "netstandard2.0"] -> $"out/{fwk}/lib.dll" ] }
 
     // `for` generates one rule per item
     for fwk in ["net8.0"; "netstandard2.0"] do
-        $"out/{fwk}/lib.dll" ..> recipe {
+        target $"out/{fwk}/lib.dll" {
             do! sh $"dotnet build src/lib -f {fwk} -o out/{fwk}" { () }
         }
 
@@ -149,7 +155,7 @@ do xakeScript {
 Rules can use wildcard patterns in file names:
 
 ```fsharp
-"*.dll" ..> recipe {
+target "*.dll" {
     let! target = getTargetFullName()
     do! trace Info "Building %s" target
 }
@@ -166,7 +172,7 @@ Patterns can include path fragments: `"bin/*/app.exe"` matches both `bin/release
 Wildcards can be named using parentheses to extract matched parts:
 
 ```fsharp
-"bin/(config:*)/app.exe" ..> recipe {
+target "bin/(config:*)/app.exe" {
     let! config = getRuleMatch "config"
     // config = "release" for target "bin/release/app.exe"
     do! sh "dotnet publish" {
@@ -178,7 +184,7 @@ Wildcards can be named using parentheses to extract matched parts:
 A more complex example with multiple groups:
 
 ```fsharp
-"(dir:*)/(file:*).(ext:c*)" ..> recipe {
+target "(dir:*)/(file:*).(ext:c*)" {
     let! dir = getRuleMatch "dir"
     let! file = getRuleMatch "file"
     let! ext = getRuleMatch "ext"
@@ -197,7 +203,7 @@ error XP003). A literal `(` in a path is written `\(`.
 
 Patterns may point outside the project root with `..`, for example `"../sibling/(name:*).dll"`.
 
-Phony rules take patterns too: `"test:(suite:*)" => recipe { ... }` serves `test:unit`,
+Phony rules take patterns too: `command "test:(suite:*)" { ... }` serves `test:unit`,
 `test:integration` and so on, and `getRuleMatch "suite"` returns the matched part.
 
 ## Rule selection
@@ -209,12 +215,12 @@ Declaration order does not matter, so a general rule may come before or after a 
 
 ```fsharp
 do xakeScript {
-    "main" => need ["out/release/app.txt"; "out/obf/app.txt"]
+    command "main" { do! need ["out/release/app.txt"; "out/obf/app.txt"] }
 
     // the general rule...
-    "out/(cfg:*)/(name:*).txt" ..> writeText "general"
+    target "out/(cfg:*)/(name:*).txt" { do! writeText "general" }
     // ...and the concrete one: it wins for out/obf/*.txt, wherever it is declared
-    "out/obf/(name:*).txt"     ..> writeText "obfuscated"
+    target "out/obf/(name:*).txt"     { do! writeText "obfuscated" }
 }
 ```
 
@@ -289,7 +295,7 @@ whether it succeeded or failed. No extra call is needed:
 do xakeScript {
     teardown ["cleanup"]
 
-    "main" => trace Message "building"
+    command "main" { do! trace Message "building" }
 
     command "cleanup" {
         do! trace Message "Releasing resources..."
@@ -325,15 +331,15 @@ body. They still work, and can be mixed with the current form, but new scripts d
 ```fsharp
 do xakeScript {
     // Single rule via custom operation
-    rule ("build" => recipe { do! sh "dotnet build" { () } })
+    rule (command "build" { do! sh "dotnet build" { () } })
 
     // Phony shorthand
     phony "hello" (recipe { do! trace Message "Hi!" })
 
     // Multiple rules at once — the wrapper the current syntax replaces
     rules [
-        "main" <== ["build"]
-        "clean" => rm {dir "out"}
+        command "main" { do! need ["build"] }
+        command "clean" { do! rm {dir "out"} }
     ]
 }
 ```

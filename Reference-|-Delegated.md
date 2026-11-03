@@ -23,7 +23,7 @@ Resources are covered in detail on the [Resources](Reference-%7C-Resources) page
 `delegated` wraps any rule so its execution is delegated to a caller-supplied executor:
 
 ```fsharp
-"run-suite:*" => recipe {
+command "run-suite:*" {
     do! runSuite()
 } |> delegated myExecutor
 ```
@@ -92,14 +92,14 @@ The engine already detaches delegated rule execution. Use `runDetached` only for
 
 ```fsharp
 // non-delegated rule — needs runDetached to avoid pinning a CPU slot
-"slow-io" => recipe {
+command "slow-io" {
     do! runDetached (recipe {
         do! awaitRemoteResult()
     })
 }
 
 // delegated rule — already detached, runDetached is unnecessary
-"test:*" => recipe {
+command "test:*" {
     do! runSuite()
 } |> delegated executor
 ```
@@ -117,7 +117,7 @@ Use it for non-delegated rules that block on I/O. Wrap in a `Resource` to cap th
 ```fsharp
 let remoteSlots = Resource.newResource "remote" 10
 
-"fetch:*" => recipe {
+command "fetch:*" {
     do! runDetached (recipe {
         do! withResource remoteSlots 1 (recipe {
             do! fetchFromRemote()
@@ -137,8 +137,8 @@ let compileExecutor = makeExecutor budget
 let testExecutor    = makeExecutor budget
 
 do xakeScript {
-    "build:*" => recipe { ... } |> delegated compileExecutor
-    "test:*"  => recipe { ... } |> delegated testExecutor
+    command "build:*" { ... } |> delegated compileExecutor
+    command "test:*"  { ... } |> delegated testExecutor
 }
 ```
 
@@ -149,7 +149,7 @@ Both executors compete for the same 5 slots. Different stores, different dedup, 
 Targets discovered in waves all flow through the same executor instance:
 
 ```fsharp
-"test:(name:*)" => recipe {
+command "test:(name:*)" {
     do! runSuite()
 } |> delegated executor
 
@@ -180,7 +180,7 @@ These are orthogonal. The executor's dedup is the one that spans machines.
 `delegated` and `requiring` compose via `|>`:
 
 ```fsharp
-"build:*" => recipe { ... }
+command "build:*" { ... }
     |> requiring compileLock
     |> delegated executor
 ```

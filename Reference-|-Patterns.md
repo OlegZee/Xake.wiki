@@ -6,7 +6,7 @@ Xake 4.0 parses rule patterns and fileset masks with **one grammar** (the patter
 
 | Kind | Where | Notes |
 |---|---|---|
-| rule pattern | `"out/(name:*).o" ..> ...`, `target`, `command`, `=>`, [typed targets](Reference-%7C-Typed-Targets) | matches the whole target path; has named groups |
+| rule pattern | `target "out/(name:*).o" { ... }`, `command`, [typed targets](Reference-%7C-Typed-Targets) | matches the whole target path; has named groups |
 | fileset mask | `!!`, `ls`, `++`, `--`, `includes`, `excludes` ([Filesets](Reference-%7C-Filesets)) | walked over the file system; no groups; a trailing `/` selects directories |
 | local path | `BaseDir`, `@@`, `ProjectRoot`, `</>` | a plain OS path, never a pattern |
 

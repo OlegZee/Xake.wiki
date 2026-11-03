@@ -5,7 +5,7 @@ the scripts below as `build.fsx` and run it with `dotnet fsi build.fsx`.
 
 ## 1. Hello world
 
-The smallest useful script: one phony rule that prints a message. `main` is the default target,
+The smallest useful script: one command that prints a message. `main` is the default target,
 so no arguments are needed.
 
 ```fsharp
@@ -14,7 +14,7 @@ so no arguments are needed.
 open Xake
 
 do xakeScript {
-    "main" => trace Message "Hello world!"
+    command "main" { do! trace Message "Hello world!" }
 }
 ```
 
@@ -23,13 +23,13 @@ Here is what happens:
 1. `#r "nuget: Xake, 4.0.0"` — references the Xake NuGet package
 2. `open Xake` — brings core types and the `xakeScript`, `recipe` computation expressions into scope
 3. `do xakeScript { ... }` — defines and runs the build script
-4. `"main" => ...` — a phony rule: it produces no file and runs every time it is demanded
+4. `command "main" { ... }` — a phony rule: it produces no file and runs every time it is demanded
 
 Rules are written directly in the body of `xakeScript`. There is no wrapper to put them in.
 
 ## 2. A rule that produces a file
 
-`..>` declares a *file* target. The recipe writes the target file, and `main` demands it —
+`target` declares a *file* rule. The recipe writes the target file, and `main` demands it —
 targets are built on demand, and only the ones that are actually needed.
 
 ```fsharp
@@ -39,11 +39,11 @@ open Xake
 open Xake.Tasks
 
 do xakeScript {
-    "main" => need ["out/hello.txt"]
+    command "main" { do! need ["out/hello.txt"] }
 
-    "out/hello.txt" ..> writeText "Hello world!"
+    target "out/hello.txt" { do! writeText "Hello world!" }
 
-    "clean" => rm { dir "out" }
+    command "clean" { do! rm { dir "out" } }
 }
 ```
 
@@ -65,9 +65,9 @@ open Xake
 open Xake.Tasks
 
 do xakeScript {
-    "main" => need ["out/hello.txt"]
+    command "main" { do! need ["out/hello.txt"] }
 
-    "out/hello.txt" ..> recipe {
+    target "out/hello.txt" {
         // records name.txt as a dependency of this target
         let! name = readText "name.txt"
 
@@ -75,7 +75,7 @@ do xakeScript {
         do! writeText $"Hello, {name.Trim()}!"
     }
 
-    "clean" => rm { dir "out" }
+    command "clean" { do! rm { dir "out" } }
 }
 ```
 
@@ -119,15 +119,15 @@ do xakeScript {
     }
 
     // File rule: runs only when the target file is out of date
-    "out/app.exe" ..> recipe {
+    target "out/app.exe" {
         do! sh "dotnet publish -o out" { () }
     }
 
     // Dependency rule: demands other targets in parallel
-    "main" <== ["build"; "test"]
+    command "main" { do! need ["build"; "test"] }
 
     // Sequential dependency rule
-    "deploy" <<< ["build"; "test"; "package"]
+    command "deploy" { do! needSequentially ["build"; "test"; "package"] }
 }
 ```
 
@@ -140,7 +140,7 @@ Rules can also be generated, because the script body is ordinary F#:
 ```fsharp
 do xakeScript {
     for fwk in ["net8.0"; "netstandard2.0"] do
-        $"out/{fwk}/lib.dll" ..> recipe {
+        target $"out/{fwk}/lib.dll" {
             do! sh $"dotnet build src/lib -f {fwk} -o out/{fwk}" { () }
         }
 }
@@ -172,11 +172,13 @@ do xakeScript {
     filelog "build.log" Diag
     varschema vars
 
-    "main" <<< ["build"; "test"]
-    "clean" => rm {dir "out"}
+    command "main" { do! needSequentially ["build"; "test"] }
+    command "clean" { do! rm {dir "out"} }
 
-    "build" <== [ for fwk in frameworks do
-                  for name, _ in libraries -> $"out/{fwk}/{name}.dll" ]
+    command "build" {
+        do! need [ for fwk in frameworks do
+                   for name, _ in libraries -> $"out/{fwk}/{name}.dll" ]
+    }
 
     command "test" {
         let! testFilter = vars.TestFilter

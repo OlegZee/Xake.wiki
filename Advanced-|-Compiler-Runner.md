@@ -15,7 +15,7 @@ Put `resolve` last in the block. The block then returns a `Csc` (or `Fsc`) recor
 compiling:
 
 ```fsharp
-"show" => recipe {
+command "show" {
     let! c = csc { src !!"helloworld.cs"; out (File.make "temp/hw.exe"); resolve }
     do! trace Message "%s for %s: %s" c.Name c.Framework (String.concat " " c.Args)
 }
@@ -32,12 +32,12 @@ compiling:
 `csc { }` itself is `Csc.ofSettings` followed by `Csc.run`.
 
 ```fsharp
-"temp/hw.exe" ..> recipe {
+target "temp/hw.exe" {
     let! c = csc { src !!"helloworld.cs"; resolve }
     do! Csc.run RunOptions.Default c
 }
 
-"out/hw.dll" ..> recipe {
+target "out/hw.dll" {
     let! f = fsc { src !!"hw.fs"; resolve }
     do! Fsc.run FscRunOptions.Default f
 }

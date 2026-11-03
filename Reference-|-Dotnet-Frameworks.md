@@ -135,10 +135,12 @@ A bare `msbuild` with no `NETFX` requests no framework. Then the profiles `4.0`,
 Per task:
 
 ```fsharp
-"temp/helloworld.exe" ..> csc {
-    targetfwk "net-4.6.2"
-    src !!"helloworld.cs"
-    grefs ["System.dll"]
+target "temp/helloworld.exe" {
+    do! csc {
+        targetfwk "net-4.6.2"
+        src !!"helloworld.cs"
+        grefs ["System.dll"]
+    }
 }
 ```
 

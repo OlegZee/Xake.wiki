@@ -50,10 +50,21 @@ needs a declaration; `getEnv` reads the live environment. See [Variables](Refere
 `Target<'G>`, `Target<'G, 'O>` and `Command<'G>` in `Xake.Typed`: rule patterns whose groups are the
 fields of a record, with generated paths for `need`. See [Typed targets](Reference-%7C-Typed-Targets).
 
-## `=>` and `Command`
+## `command`, `target` and `targets`
 
-Phony `=>` still compiles without a warning. The direction is that `Command` replaces it; moving a
-rule adds `AlwaysRerun`. See [Typed targets](Reference-%7C-Typed-Targets#phony--and-command).
+The rule builders `command`, `target` and `targets` are the way to write rules in 4.0:
+
+```fsharp
+command "clean" { do! rm { dir "out" } }           // older: "clean" => rm { dir "out" }
+target "out/a.txt" { do! writeText "a" }           // older: "out/a.txt" ..> writeText "a"
+targets ["out/a.o"; "out/a.d"] { do! cc() }        // older: [..] *..> cc()
+command "main" { do! need ["a"; "b"] }             // older: "main" <== ["a"; "b"]
+```
+
+The operators `=>`, `..>`, `*..>`, `<==` and `<<<` still compile without a warning and are not
+deprecated. One difference: `command` adds `AlwaysRerun`, a phony `=>` does not, so a rule that
+relied on skipping stays a `=>` for now. See
+[Typed targets](Reference-%7C-Typed-Targets#phony-command-and-the-older-).
 
 ## Shorter `rm` and `cp`
 

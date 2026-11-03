@@ -26,20 +26,22 @@ assemblies are restored from NuGet on first use.
 
 ```fsharp
 do xakeScript {
-    "main" <== ["out/hello.dll"; "out/legacy.exe"; "out/lib.dll"]
+    command "main" { do! need ["out/hello.dll"; "out/legacy.exe"; "out/lib.dll"] }
 
     // C# for the SDK's own .NET; the runtimeconfig makes `dotnet out/hello.dll` start
-    ["out/hello.dll"; "out/hello.runtimeconfig.json"] *..> csc { src !!"src/hello.cs" }
+    targets ["out/hello.dll"; "out/hello.runtimeconfig.json"] { do! csc { src !!"src/hello.cs" } }
 
     // C# for .NET Framework 4.6.2, on any OS
-    "out/legacy.exe" ..> csc {
-        targetfwk "net-4.6.2"
-        src !!"src/legacy.cs"
-        grefs ["System.dll"]
+    target "out/legacy.exe" {
+        do! csc {
+            targetfwk "net-4.6.2"
+            src !!"src/legacy.cs"
+            grefs ["System.dll"]
+        }
     }
 
     // F# library for the SDK's own .NET
-    "out/lib.dll" ..> fsc { src !!"src/lib.fs" }
+    target "out/lib.dll" { do! fsc { src !!"src/lib.fs" } }
 }
 ```
 

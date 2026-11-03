@@ -10,12 +10,14 @@ tools. Part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
 Builds a project or a solution:
 
 ```fsharp
-"build" => msbuild {
-    buildfile "MySolution.sln"
-    target "Rebuild"
-    prop ("Configuration", "Release")
-    maxcpu 0            // one process per processor
-    verbosity Minimal
+command "build" {
+    do! msbuild {
+        buildfile "MySolution.sln"
+        target "Rebuild"
+        prop ("Configuration", "Release")
+        maxcpu 0            // one process per processor
+        verbosity Minimal
+    }
 }
 ```
 
@@ -87,7 +89,7 @@ let strings = resourceset {
     files (fileset { includes "**/*.resx" })
 }
 
-"app.dll" ..> csc { src !!"src/*.cs"; resources strings }
+target "app.dll" { do! csc { src !!"src/*.cs"; resources strings } }
 ```
 
 | Operation | Effect |
@@ -118,7 +120,7 @@ since 3.8: Xake has its own resx compiler and does not need `System.Windows.Form
 `resgen` compiles resx files to standalone `.resources` files:
 
 ```fsharp
-"resources" => resgen { resources strings; targetdir "out" }
+command "resources" { do! resgen { resources strings; targetdir "out" } }
 ```
 
 | Operation | Effect |

@@ -26,7 +26,7 @@ let dbWrite   = Resource.newResource "db:write" 1
 The simplest way to attach a resource to a rule. The resource is acquired before the recipe runs and released when it finishes, even on exception. Always acquires 1 unit.
 
 ```fsharp
-"restore:(project:*)" => recipe {
+command "restore:(project:*)" {
     let! proj = getRuleMatch "project"
     do! sh (sprintf "dotnet restore %s" proj) { () }
 } |> requiring restore
@@ -35,21 +35,16 @@ The simplest way to attach a resource to a rule. The resource is acquired before
 `requiring` transforms a `Rule -> Rule`, so it works with any rule syntax:
 
 ```fsharp
-// with =>
-"deploy" => recipe { ... } |> requiring deployLock
+// with command
+command "deploy" { ... } |> requiring deployLock
 
 // with target
 target "out/schema.sql" {
     ...
 } |> requiring dbWrite
-
-// with command
-command "migrate" {
-    ...
-} |> requiring dbWrite
 ```
 
-No extra parentheses needed — `=>` and `|>` share the same precedence level.
+No extra parentheses needed around the rule before `|>`. A `command` rule always reruns, so a `requiring` command takes its resource every time it is demanded.
 
 The whole recipe holds the unit, so a `requiring` rule must not `need` other rule targets; see
 [Need while a resource is held](#need-while-a-resource-is-held).
@@ -59,7 +54,7 @@ The whole recipe holds the unit, so a `requiring` rule must not `need` other rul
 When only part of a recipe needs the resource, or when you need more than 1 unit, use `withResource` inside the recipe body:
 
 ```fsharp
-"download:(pkg:*)" => recipe {
+command "download:(pkg:*)" {
     let! pkg = getRuleMatch "pkg"
     // only the download itself is throttled, not the checksum verification after it
     do! withResource downloads 1 (recipe {
@@ -92,7 +87,7 @@ The fix is to need first, then acquire:
 ```fsharp
 let compilers = Resource.newResource "compilers" 2
 
-"out/app.dll" ..> recipe {
+target "out/app.dll" {
     do! need ["out/gen.cs"]                         // dependencies first
     do! withResource compilers 1 (recipe {          // then only the command
         do! sh "mytool compile out/gen.cs -o out/app.dll" { () }
@@ -145,7 +140,7 @@ No-op for unbounded resources.
 
 ```fsharp
 // delegated rule that also requires a dispatch budget
-"build:*" => recipe { ... }
+command "build:*" { ... }
     |> requiring dispatchBudget
     |> delegated executor
 ```

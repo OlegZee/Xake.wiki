@@ -87,7 +87,7 @@ Extract named capture groups from the rule pattern. They work for file and phony
 `getRuleMatch` returns `""` when the pattern has no group of that name.
 
 ```fsharp
-"(dir:*)/(file:*).fs" ..> recipe {
+target "(dir:*)/(file:*).fs" {
     let! dir = getRuleMatch "dir"
     let! file = getRuleMatch "file"
     let! allMatches = getRuleMatches()  // Map<string,string>

@@ -6,9 +6,11 @@
 [Csc](Tasks-%7C-Csc) and is part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
 
 ```fsharp
-"out/app.dll" ..> fsc {
-    src (fileset { includes "src/*.fs" })
-    args ["--utf8output"]
+target "out/app.dll" {
+    do! fsc {
+        src (fileset { includes "src/*.fs" })
+        args ["--utf8output"]
+    }
 }
 ```
 
@@ -23,10 +25,12 @@ explicitly rather than with a mask: `src (!!"src/Types.fs" + "src/Logic.fs" + "s
 Since 3.5, fsc compiles for .NET Framework on Linux and macOS as well as Windows:
 
 ```fsharp
-"out/app.exe" ..> fsc {
-    targetfwk "net-4.6.2"
-    src (fileset { includes "src/*.fs" })
-    grefs ["System.dll"; "System.Core.dll"]
+target "out/app.exe" {
+    do! fsc {
+        targetfwk "net-4.6.2"
+        src (fileset { includes "src/*.fs" })
+        grefs ["System.dll"; "System.Core.dll"]
+    }
 }
 ```
 
@@ -79,7 +83,7 @@ At run time:
 A `.runtimeconfig.json` declared next to the output is written as for csc:
 
 ```fsharp
-["out/hw.dll"; "out/hw.runtimeconfig.json"] *..> fsc { src !!"hw.fs" }
+targets ["out/hw.dll"; "out/hw.runtimeconfig.json"] { do! fsc { src !!"hw.fs" } }
 ```
 
 ## The compiler
@@ -95,7 +99,7 @@ with spaces are handled.
 ## Record syntax: `Fsc.compile`
 
 ```fsharp
-["temp/app.dll"; "temp/app.xml"] *..> recipe {
+targets ["temp/app.dll"; "temp/app.xml"] {
     let! [appfile; xmlfile] = getTargetFiles()
     do! Fsc.compile {
         FscSettings with

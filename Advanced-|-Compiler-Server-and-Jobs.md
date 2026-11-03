@@ -29,8 +29,8 @@ The first that is set wins:
 3. the server, with Roslyn's own keepalive of 600 seconds.
 
 ```fsharp
-"out/a.dll" ..> csc { src !!"a.cs"; noserver }        // fresh process
-"out/b.dll" ..> csc { src !!"b.cs"; keepalive 30 }    // server exits after 30 s idle
+target "out/a.dll" { do! csc { src !!"a.cs"; noserver } }        // fresh process
+target "out/b.dll" { do! csc { src !!"b.cs"; keepalive 30 } }    // server exits after 30 s idle
 ```
 
 ```bash
@@ -100,7 +100,7 @@ compilation the script's own [resource](Reference-%7C-Resources):
 let heavy = Resource.newResource "heavy" 4
 
 do xakeScript {
-    "(n:*).dll" ..> recipe {
+    target "(n:*).dll" {
         let! n = getRuleMatch "n"
         do! csc { src !!(n + ".cs"); throttle (heavy, 1) }
     }

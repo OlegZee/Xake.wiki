@@ -16,11 +16,11 @@ open Xake
 open Xake.Dotnet
 
 do xakeScript {
-    "out/(fwk:*)/Sample.dll" ..> recipe {
+    target "out/(fwk:*)/Sample.dll" {
         let! fwk = getRuleMatch "fwk"
         do! csc { targetfwk fwk; project "src/Sample/xake.project.json" }
     }
-    "out/net8.0/Web.dll" ..> csc { project "src/Web/xake.project.json" }
+    target "out/net8.0/Web.dll" { do! csc { project "src/Web/xake.project.json" } }
 }
 ```
 
@@ -112,9 +112,11 @@ the block's operations or `args`, e.g. `args ["/optimize+"]`.
 Project references are not built for you. Pass each referenced project's output with `ref`:
 
 ```fsharp
-"out/netstandard2.0/App.dll" ..> csc {
-    ref !!"out/netstandard2.0/Core.dll"          // projectRefs: ["Core"]
-    project "src/App/xake.project.json"
+target "out/netstandard2.0/App.dll" {
+    do! csc {
+        ref !!"out/netstandard2.0/Core.dll"          // projectRefs: ["Core"]
+        project "src/App/xake.project.json"
+    }
 }
 ```
 

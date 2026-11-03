@@ -6,7 +6,7 @@
 [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
 
 ```fsharp
-"out/hello.dll" ..> csc { src !!"src/hello.cs" }
+target "out/hello.dll" { do! csc { src !!"src/hello.cs" } }
 ```
 
 With no `out`, the output is the rule's target. With no `targetfwk`, the target is the .NET
@@ -20,7 +20,7 @@ csc writes only the assembly. `dotnet out/hello.dll` also needs
 target next to the output:
 
 ```fsharp
-["out/hello.dll"; "out/hello.runtimeconfig.json"] *..> csc { src !!"src/hello.cs" }
+targets ["out/hello.dll"; "out/hello.runtimeconfig.json"] { do! csc { src !!"src/hello.cs" } }
 ```
 
 The content is what `dotnet build` writes by default. Declaring it makes the compilation an
@@ -32,18 +32,22 @@ single-target rule writes none.
 
 ```fsharp
 // .NET Framework, on any OS: reference assemblies come from NuGet
-"out/legacy.exe" ..> csc {
-    targetfwk "net-4.6.2"
-    src !!"src/legacy.cs"
-    grefs ["System.dll"; "System.Core.dll"]
-    define ["TRACE"]
+target "out/legacy.exe" {
+    do! csc {
+        targetfwk "net-4.6.2"
+        src !!"src/legacy.cs"
+        grefs ["System.dll"; "System.Core.dll"]
+        define ["TRACE"]
+    }
 }
 
 // netstandard
-"out/netstandard2.0/Lib.dll" ..> csc {
-    targetfwk "netstandard2.0"
-    src !!"src/lib/*.cs"
-    grefs ["netstandard.dll"]
+target "out/netstandard2.0/Lib.dll" {
+    do! csc {
+        targetfwk "netstandard2.0"
+        src !!"src/lib/*.cs"
+        grefs ["netstandard.dll"]
+    }
 }
 ```
 
@@ -95,11 +99,13 @@ newest installed). `toolset` takes it from the `Microsoft.Net.Compilers.Toolset`
 instead, restored into the package folder on first use:
 
 ```fsharp
-"temp/helloworld.exe" ..> csc {
-    toolset "4.11.0"
-    targetfwk "net-4.6.2"
-    src !!"helloworld.cs"
-    grefs ["System.dll"]
+target "temp/helloworld.exe" {
+    do! csc {
+        toolset "4.11.0"
+        targetfwk "net-4.6.2"
+        src !!"helloworld.cs"
+        grefs ["System.dll"]
+    }
 }
 ```
 
@@ -124,7 +130,7 @@ framework.
 `csc { ... }` itself runs. `CscSettings` holds the defaults:
 
 ```fsharp
-"hw.exe" ..> recipe {
+target "hw.exe" {
     do! Csc.compile { CscSettings with Src = !! "hw.cs" }
 }
 ```

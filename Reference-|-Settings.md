@@ -9,7 +9,7 @@ do xakeScript {
     var "VERSION" "1.0.0"
     want ["build"]
 
-    "build" => trace Message "building"
+    command "build" { do! trace Message "building" }
 }
 ```
 
@@ -28,11 +28,11 @@ body instead — see [Rules](Reference-%7C-Rules).
 
 ```fsharp
 rules [
-    "main" <== ["build"]
-    "clean" => rm {dir "out"}
+    command "main" { do! need ["build"] }
+    command "clean" { do! rm {dir "out"} }
 ]
 
-rule ("clean" => rm {dir "out"})
+rule (command "clean" { do! rm {dir "out"} })
 
 phony "hello" (recipe { do! trace Message "Hi!" })
 ```

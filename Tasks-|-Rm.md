@@ -58,10 +58,12 @@ do! rm {
 path an earlier target already removed is skipped:
 
 ```fsharp
-"clean" => rm {
-    dir "out"
-    dir "obj"
-    file "*.tmp"
+command "clean" {
+    do! rm {
+        dir "out"
+        dir "obj"
+        file "*.tmp"
+    }
 }
 ```
 

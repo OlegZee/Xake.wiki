@@ -1,6 +1,6 @@
 # Introduction
 
-Xake needs .NET SDK 8.0 or newer and nothing else — the package comes from NuGet. Save any of
+Xake needs .NET SDK 8.0 or newer and nothing else — the package comes from NuGet. (Scripts that compile with `csc` or `fsc` also reference `Xake.Dotnet`, see [.NET tasks](Tasks-%7C-Dotnet).) Save any of
 the scripts below as `build.fsx` and run it with `dotnet fsi build.fsx`.
 
 ## 1. Hello world
@@ -9,7 +9,7 @@ The smallest useful script: one phony rule that prints a message. `main` is the 
 so no arguments are needed.
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake, 4.0.0"
 
 open Xake
 
@@ -20,7 +20,7 @@ do xakeScript {
 
 Here is what happens:
 
-1. `#r "nuget: Xake"` — references the Xake NuGet package
+1. `#r "nuget: Xake, 4.0.0"` — references the Xake NuGet package
 2. `open Xake` — brings core types and the `xakeScript`, `recipe` computation expressions into scope
 3. `do xakeScript { ... }` — defines and runs the build script
 4. `"main" => ...` — a phony rule: it produces no file and runs every time it is demanded
@@ -33,7 +33,7 @@ Rules are written directly in the body of `xakeScript`. There is no wrapper to p
 targets are built on demand, and only the ones that are actually needed.
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake, 4.0.0"
 
 open Xake
 open Xake.Tasks
@@ -59,7 +59,7 @@ is recorded as a dependency, so the target is rebuilt when, and only when, one o
 changes.
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake, 4.0.0"
 
 open Xake
 open Xake.Tasks
@@ -153,7 +153,7 @@ builds every library for every target framework — the target being built tells
 is which, through `getRuleMatch`:
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake, 4.0.0"
 
 open Xake
 open Xake.Tasks
@@ -164,7 +164,7 @@ let vars = {|
 |}
 
 let frameworks = ["netstandard2.0"]
-let libraries = ["Xake", "src/core"; "Xake.Dotnet", "src/dotnet"]
+let libraries = ["Xake", "src/core"]
 
 let dotnet arglist = sh "dotnet" { args arglist; failonerror }
 
@@ -232,7 +232,9 @@ See [Filesets](Reference-%7C-Filesets) for the full reference.
 
 * [Rules](Reference-%7C-Rules) — all rule types and pattern matching
 * [Recipe](Reference-%7C-Recipe) — the recipe computation expression
-* [Variables](Reference-%7C-Variables) — typed variables for CLI args and environment
+* [Variables](Reference-%7C-Variables) — declared variables, `-d` and `XAKE__` environment
+* [Patterns](Reference-%7C-Patterns) and [Typed targets](Reference-%7C-Typed-Targets)
+* [What's new in 4.0](Whats-New-in-4.0)
 * [Settings](Reference-%7C-Settings) — script configuration options
 * [Command Line](Reference-%7C-Command-Line) — CLI flags and options
 * [Dotnet tasks](Tasks-%7C-Dotnet) — compiling C# and F# with `csc` and `fsc`, running `msbuild`

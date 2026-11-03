@@ -1,5 +1,7 @@
 # Fsc — the F# compiler task
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 `fsc { ... }` compiles F# sources into one assembly. It has the same shape as
 [Csc](Tasks-%7C-Csc) and is part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
 

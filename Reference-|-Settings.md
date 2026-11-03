@@ -55,15 +55,19 @@ wantOverride ["build"; "test"]
 
 ### var
 
-Defines a script variable value, as `-d` does on the command line.
+Defines a script variable: a constant, or a rule with sources (4.0). `-d` on the command line and
+`XAKE__<NAME>` in the environment override a constant. A name may be defined only once in a script.
 
 ```fsharp
 var "VERSION" "1.0.0"
+var "OUT" [Cli "out"; Default "bin"]
 ```
+
+See [Variables](Reference-%7C-Variables).
 
 ### varschema
 
-Registers a typed variable schema for `--help` output and recipe binding. See [Variables](Reference-%7C-Variables).
+Declares typed variables from a record: they are evaluated at launch, listed by `--help` and read in recipes. See [Variables](Reference-%7C-Variables).
 
 ```fsharp
 varschema vars

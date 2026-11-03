@@ -1,5 +1,7 @@
 # Dotnet variables
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 The script variables the [.NET tasks](Tasks-%7C-Dotnet) read. Set them in the script or on the
 command line, like any [variable](Reference-%7C-Variables):
 
@@ -15,6 +17,13 @@ do xakeScript {
 ```bash
 dotnet fsi build.fsx -- -- build -d NETFX-TARGET:net-4.6.2 -d CSC_SERVER:off
 ```
+
+**4.0:** the tasks read these names only from the variable set, never from the process
+environment on their own. To take one from the environment, say so in the script, for example
+`var "NUGET_PACKAGES" [Env "NUGET_PACKAGES"]` or `var "CSC_JOBS" [Env "XAKE_CSC_JOBS"]`; `-d` works
+as before. A switch with a bogus value (`NUGET_FETCH`, `CSC_SERVER`) now fails the target that
+reads it. `varschema DotNetVars.Default` lists the names in `--help`. See
+[Variables](Reference-%7C-Variables).
 
 A task that reads a variable records it as a dependency, so changing the value rebuilds the
 targets that read it. `CSC_JOBS` and `FSC_JOBS` are the exception: concurrency changes no
@@ -75,9 +84,9 @@ var "NETCORE_REF_VERSION" "8.0.11;10.0.12"    // pins net8.0 and net10.0
 Xake restores a few NuGet packages itself: the reference packages above, the `toolset`
 compiler and fsc's default `FSharp.Core`. They go to, and are read from, one folder:
 
-1. the script variable `NUGET_PACKAGES`, relative to the project root or absolute;
-2. else the environment variable `NUGET_PACKAGES`;
-3. else `~/.nuget/packages`.
+1. the variable `NUGET_PACKAGES`, relative to the project root or absolute;
+2. else `<project root>/.packages` (4.0; before, the environment variable `NUGET_PACKAGES`, then
+   `~/.nuget/packages`).
 
 ```fsharp
 do xakeScript {
@@ -92,7 +101,7 @@ repository's `nuget.config` and private feeds apply.
 
 The packages the script itself references with `#r "nuget: ..."` are restored by `dotnet fsi`
 before Xake starts, so the script variable cannot reach them. Set the environment variable
-`NUGET_PACKAGES` for those.
+`NUGET_PACKAGES` for those (and `var "NUGET_PACKAGES" [Env "NUGET_PACKAGES"]` to share the folder).
 
 ## Turning downloads off: `NUGET_FETCH`
 
@@ -110,6 +119,7 @@ fetching on.
 | Variable | Effect |
 |---|---|
 | `DOTNET_HOST_PATH`, `DOTNET_ROOT` | where the SDK is looked for |
-| `NUGET_PACKAGES` | the package folder, unless the script variable says otherwise |
-| `XAKE_CSC_SERVER` | `0`, `false`, `no`, `off` turn the csc compiler server off for the process |
-| `XAKE_CSC_JOBS`, `XAKE_FSC_JOBS` | the job limits when the script variables are not set |
+
+Before 4.0 the tasks also read `NUGET_PACKAGES`, `XAKE_CSC_SERVER`, `XAKE_CSC_JOBS` and
+`XAKE_FSC_JOBS` from the environment themselves. They no longer do: map them with
+`var "NAME" [Env "..."]` (see above).

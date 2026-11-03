@@ -1,5 +1,7 @@
 # MSBuild and resources
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 The `msbuild`, `resourceset` and `resgen` tasks, and how Xake logs the output of the .NET
 tools. Part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
 

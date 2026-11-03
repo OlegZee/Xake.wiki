@@ -1,5 +1,7 @@
 # Compiler runner — `resolve`, `Csc.run`, `Fsc.run`
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 *Since 3.4 (csc) and 3.5 (fsc).*
 
 A `csc { }` or `fsc { }` block does two things: it **resolves** its settings into one record

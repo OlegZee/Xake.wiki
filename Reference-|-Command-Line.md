@@ -102,21 +102,22 @@ dotnet fsi build.fsx -- -- build -d Version=1.2.3 -d Config=Release
 ```
 
 Both `=` and `:` separators work: `-d Version=1.2.3` and `-d Version:1.2.3`. Variable names are
-case-sensitive.
+case-sensitive. Since 4.0 `-d` names the variable's command-line name (`cliArg`, else its key); a
+variable can also come from the environment as `XAKE__<KEY>`, see
+[Variables](Reference-%7C-Variables).
 
 When a script uses [typed variables](Reference-%7C-Variables) with `varschema`, `--help` lists all declared variables:
 
 ```
 Script variables:
   $ACME_API_TOKEN [string] (required) (secret) — API token
-  -d Config=<value> [string], env: CONFIG, default: "Debug" — Build configuration
+  -d Config=<value> [string], env: XAKE__CONFIG, default: "Debug" — Build configuration
   $NUGET_KEY [string] — NuGet API key
-  -d Version=<value> [string] (required), env: VERSION
+  -d Version=<value> [string] (required), env: XAKE__VERSION
 ```
 
-A secret variable shows "(secret)" and never a default. A `-d` for a variable declared with
-`Var.secret` is refused, because secret variables come from the environment; a `-d` for another
-variable marked `secret` is accepted with a warning. See
+A secret variable shows "(secret)" and never a default. A `-d` for a secret variable stops the run
+(4.0; it was a warning), because secrets come from the environment as `XAKE__<KEY>`. See
 [Secret variables](Reference-%7C-Variables#secret-variables).
 
 ### Variables Xake reads itself

@@ -3,7 +3,7 @@
 Xake is a build automation tool for .NET, using F# as a scripting language. It brings the full power of F# to your build definitions:
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake, 4.0.0"
 
 open Xake
 open Xake.Tasks
@@ -25,7 +25,7 @@ do xakeScript {
 
 Rules are written directly in the body of `xakeScript` — no wrapper needed.
 
-> This wiki describes **Xake 3.13**.
+> This wiki describes **Xake 4.0** (not released yet). Upgrading from 3.x? Read [What's new in 4.0](Whats-New-in-4.0).
 
 ## What Xake is
 
@@ -35,14 +35,26 @@ Unlike many other tools, Xake takes a declarative approach. It internally tracks
 * **Progress estimation** — time remaining indicator
 * **Parallel execution** — independent tasks run concurrently
 
-A single `Xake` package carries both the engine (`Xake`, `Xake.Tasks`) and the .NET tasks
-(`Xake.Dotnet` — [csc, fsc, msbuild, resgen](Tasks-%7C-Dotnet)), so one reference is enough.
+The `Xake` package is the engine alone (`Xake`, `Xake.Tasks`). The .NET tasks (csc, fsc, msbuild,
+resgen) and the hermetic library are in the package `Xake.Dotnet`,
+[OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet); see [.NET tasks](Tasks-%7C-Dotnet).
 
 * **Host:** the .NET SDK 8.0 or newer runs the script (`dotnet fsi build.fsx`).
 * **Targets:** the .NET tasks compile for `netN.0` (by default the SDK's own .NET),
   `netstandard2.x` and the .NET Framework (`net4x`), from any host.
 
-## Changed since 3.3
+## Changed in 4.0
+
+* **One pattern grammar** for rules and file masks, with `{a,b}`, classes and `\` escapes:
+  [Patterns](Reference-%7C-Patterns).
+* **Variables are declared** and evaluated at launch, with `XAKE__<KEY>` as the environment
+  source: [Variables](Reference-%7C-Variables).
+* **Typed targets** (`Xake.Typed`): [Typed targets](Reference-%7C-Typed-Targets).
+* **`Xake` is the engine alone**; `Xake.Dotnet` is a separate package.
+
+Everything, with the migration table: [What's new in 4.0](Whats-New-in-4.0).
+
+## Changed in 3.x (since 3.3)
 
 The previous edition of this wiki described Xake 3.3. These changes can alter what an existing
 script does:
@@ -65,12 +77,13 @@ script does:
   are logged as errors, and a failed task repeats the first errors at the end. See
   [Dotnet tasks](Tasks-%7C-Dotnet).
 * **The .NET tasks** changed the most: a default target framework, `fsc` for the .NET Framework,
-  `Csc.compile`/`Fsc.compile` in place of `Csc settings`/`Fsc settings`. Start from
-  [Dotnet tasks](Tasks-%7C-Dotnet).
+  `Csc.compile`/`Fsc.compile` in place of `Csc settings`/`Fsc settings`. They now live in
+  `Xake.Dotnet`; start from [Dotnet tasks](Tasks-%7C-Dotnet).
 
 ## Links
 
 * [Introduction](Introduction) — first scripts
+* [What's new in 4.0](Whats-New-in-4.0)
 * [Rules](Reference-%7C-Rules), [Recipe](Reference-%7C-Recipe), [Command line](Reference-%7C-Command-Line)
 * [Releases](https://github.com/OlegZee/Xake/releases) and the [NuGet package](https://www.nuget.org/packages/Xake)
 

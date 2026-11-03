@@ -120,16 +120,25 @@ do! dependsOn <| fileset {
 
 ## Pattern syntax
 
-Filesets use Ant-style glob patterns:
+Masks follow the 4.0 [pattern grammar](Reference-%7C-Patterns). In short:
 
 | Pattern | Matches |
 | :--- | :--- |
 | `*.fs` | All `.fs` files in the base directory |
 | `**/*.fs` | All `.fs` files recursively |
 | `src/*/main.fs` | `main.fs` in any immediate subdirectory of `src` |
+| `src/**` | every file below `src` (4.0; in 3.x it listed directories) |
+| `src/**/` | the directories below `src` |
+| `src/{core,tools}/*.cs` | alternatives |
+| `lib[0-9].dll` | a character class (4.0: also in masks) |
+| `obj/` as an exclude | everything below `obj` (4.0) |
 | `..` | Parent directory |
 
-> Xake normalizes slashes automatically — use `/` or `\` interchangeably.
+> Write `/` on every OS. `\` as a separator still works but warns (XP110). `( ) [ ] { } |` are
+> reserved: escape a literal one with `\`, for example `!! @"src/a\[test.c"`, or build the mask with
+> `PatternAst.escapePath`. A mask that does not parse raises an error with an `XPnnn` code when it
+> is created. Results of a scan are ordered and free of duplicates; `**` does not follow directory
+> symlinks.
 
 ## Fileset builder operations
 

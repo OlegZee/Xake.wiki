@@ -1,214 +1,129 @@
-# Typed Variables
+# Variables
 
-Xake provides a typed variable system for passing values into recipes from CLI arguments or environment variables. Variables are declared as an anonymous record, registered with `varschema`, and bound in recipes with `let!`.
+Variables carry the knobs of a build: a configuration, a version, a token. Since Xake 4.0 a
+script **declares** them, Xake computes every value **once at launch**, and recipes only read.
+This page is the short version; the full reference (errors E-1 to E-12, the banner, tool-author
+API) is [variables.md](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md).
 
-## Quick example
+## Example
 
 ```fsharp
+open Xake
+
 let vars = {|
-    Config  = Var.string(description = "Build configuration") |> withDefault "Debug"
-    Version = Var.string() |> required
-    Threads = Var.int() |> withDefault 4
-    Verbose = Var.bool()
+    config = Var.string(cliArg = "config") |> withDefault "Debug"   // -d config=Release
+    jobs   = Var.int()                                              // int option
+    token  = Var.secret<string>() |> required                       // XAKE__TOKEN only, never logged
 |}
 
 do xakeScript {
-    varschema vars
+    varschema vars                                          // declares the fields; --help lists them
+    var "VERSION" "1.0.0"                                   // a constant
+    var "OUT" [Cli "out"; Default "bin"]                    // -d out=..., else $XAKE__OUT, else "bin"
+    var "FEED" [Env "ACME_FEED"; Default "https://feed.example/v3"]
 
-    command "build" {
-        let! config  = vars.Config    // string
-        let! version = vars.Version   // string
-        let! threads = vars.Threads   // int
-        let! verbose = vars.Verbose   // bool option
-        do! trace Info "Building %s v%s" config version
+    command "main" {
+        let! config = vars.config                           // a Var read, by declaration
+        let! version = getVar "VERSION"                     // the variable set, string option
+        let! home = getEnv "HOME"                           // the live environment
+        do! trace Message "%s %A %A" config version home
     }
 }
 ```
 
 ```
-dotnet fsi build.fsx -- -- build -d Config=Release -d Version=1.0.0
+dotnet fsi build.fsx -- -- main -d config=Release -d VERSION=2.0.0
+XAKE__TOKEN=s3cret dotnet fsi build.fsx -- -- main
+dotnet fsi build.fsx -- -- --help        # lists the fields and rules, evaluates nothing
 ```
 
-## Factory methods
+## Two ways to declare
 
-| Method | Returns | Notes |
-|--------|---------|-------|
-| `Var.create<'t>` | `OptionalVar<'t>` | Generic factory |
-| `Var.string` | `OptionalVar<string>` | Shorthand |
-| `Var.int` | `OptionalVar<int>` | Shorthand |
-| `Var.bool` | `OptionalVar<bool>` | Shorthand |
-| `Var.env<'t>` | `OptionalVar<'t>` | Environment variable only |
-| `Var.arg<'t>` | `OptionalVar<'t>` | CLI argument only |
-| `Var.secret<'t>` | `OptionalVar<'t>` | Environment only, secret — see [Secret variables](#secret-variables) |
+* **A constant**, `var "N" "v"`, is a value the script states.
+* **A rule**, `var "N" [sources]`: the sources are tried in list order and the first defined wins.
 
-All factories accept optional named parameters: `?name`, `?cliArg`, `?envVar`, `?description`.
+| Source | Meaning |
+|---|---|
+| `Env "X"` | the environment variable `X`, when present |
+| `Default "v"` | always defined |
+| `Cli "ext"` | not a value: the command-line name is `ext` (`-d ext=...`) |
+| `Secret` / `SecretHashed` | not a value: the name is a [secret](#secret-variables) |
 
-`Var.env` and `Var.secret` accept only `?envVar` and `?description`. `Var.arg` accepts only `?cliArg` and `?description`.
+**`varschema`** imports typed fields from a record or an anonymous record. It is the same record
+that serves `--help`, the launch evaluation and the reads.
 
-## Resolution order
+| Factory | Reads |
+|---|---|
+| `Var.string` / `int` / `bool` / `create<'t>` | `-d` and the environment |
+| `Var.env<'t>(envVar = ...)` | the environment only; `-d` of it stops the run |
+| `Var.arg<'t>(cliArg = ...)` | `-d` only, no environment source |
+| `Var.secret<'t>(envVar = ...)` | the environment only, a secret |
 
-Each variable declared with `Var.create` or a typed shorthand resolves from two sources in priority order:
+All take the optional `name`, `cliArg`, `envVar` and `description` (`Var.env`, `Var.arg` and
+`Var.secret` a subset). Modifiers: `required`, `withDefault v`, `describe "text"`, `secret`,
+`secretHashed`. The type in a recipe is `'t option`, or `'t` after `required` or `withDefault`.
 
-1. **Script variable** — `-d <name>=<value>` on the command line, or `var` in the script
-2. **Environment variable** — name auto-derived as `UPPER_SNAKE_CASE`
+## The environment: `XAKE__<KEY>`
 
-Auto-derived env var names:
+A declaration that names no environment variable of its own reads `XAKE__<KEY>` first, where
+`<KEY>` is its key in UPPER_SNAKE case (`buildConfig` gives `XAKE__BUILD_CONFIG`, `CONFIG` gives
+`XAKE__CONFIG`). An explicit `Env "X"` or `envVar = "X"` replaces it. Xake never scans the
+environment: only declared names (and constants) are read, and a constant `var "N" "v"` is
+overridden by `XAKE__N`. Two keys with the same implicit name stop the run (E-12).
 
-```
-buildConfig → BUILD_CONFIG
-apiKey      → API_KEY
-threads     → THREADS
-```
+## Value order
 
-### Name resolution
+1. per-demand values of the engine (`Demand(target, vars)`);
+2. `-d NAME=value` (the last wins);
+3. the script's one definition (a constant), unless `XAKE__N` is set;
+4. the declaration's sources in list order.
 
-| Parameters supplied | CLI lookup key | Env var derived from |
-|--------------------|---------------|----------------------|
-| neither `name` nor `cliArg` | field name | field name |
-| `name` only | `name` value | `name` value |
-| `cliArg` only | `cliArg` value | field name |
-| `name` + `cliArg` | `cliArg` value | `name` value |
+Every error (a required value missing, a wrong type, a name defined twice, `-d` of a secret) is
+collected and printed before any target runs; the exit code is 2.
 
-The `envVar` parameter overrides auto-derivation when specified explicitly.
+## Reading
 
-## Scoped lookup
+| Read | Gives | Recorded dependency |
+|---|---|---|
+| `getVar "N"` | the value from the variable set, `string option` | `Var` |
+| `getEnv "X"` | the live environment variable | `EnvVar` |
+| `let! v = vars.field` | the typed value of a declared field | `Var` (a secret: `SecretDep`) |
+| `Var.read<'t> "N"` | the value of a name, for library code | as `getVar` |
 
-### Var.env — environment only
-
-CLI args are never consulted.
-
-```fsharp
-let vars = {|
-    PackageFeed = Var.env<string>(envVar = "PACKAGE_FEED", description = "Package feed URL")
-|}
-```
-
-A `Var.env` value is still recorded in the build database in clear text, so that a change
-rebuilds the targets that read it. For tokens, keys and passwords use
-[`Var.secret`](#secret-variables).
-
-### Var.arg — CLI only
-
-Environment variables are never consulted. Useful for explicit build-time overrides.
-
-```fsharp
-let vars = {|
-    OutputPath = Var.arg<string>(cliArg = "output") |> withDefault "out"
-|}
-```
-
-## Optional vs required
-
-The result type in a recipe depends on how the variable is declared:
-
-| Declaration | Result type |
-|------------|-------------|
-| `Var.string()` | `string option` |
-| `Var.string() \|> required` | `string` |
-| `Var.string() \|> withDefault "Debug"` | `string` |
-| `Var.int() \|> withDefault 4` | `int` |
-| `Var.bool()` | `bool option` |
-
-## Combinators
-
-| Combinator | Purpose |
-|-----------|---------|
-| `describe "text"` | Add a description shown in `--help` output |
-| `required` | Throw at runtime if no value found |
-| `withDefault value` | Use fallback when CLI and env are absent |
-| `secret` | Keep the value out of the database and the logs |
-| `secretHashed` | Like `secret`, but rebuild when the value changes |
-
-The `description` named parameter on factory methods is equivalent to piping through `describe`.
-
-```fsharp
-// These are equivalent:
-Var.string(description = "Build configuration")
-Var.string() |> describe "Build configuration"
-```
-
-## Registering with varschema
-
-Register the variable record with `varschema` inside `xakeScript`:
-
-```fsharp
-let vars = {|
-    Config = Var.string(description = "Build configuration") |> withDefault "Debug"
-|}
-
-do xakeScript {
-    varschema vars
-
-    command "build" {
-        let! config = vars.Config
-        do! trace Info "Building %s" config
-    }
-}
-```
-
-This enables `--help` output listing all declared variables.
-
-## Help output
-
-Running with `--help` lists all declared variables, sorted by name. For the quick example above:
-
-```
-Script variables:
-  -d Config=<value> [string], env: CONFIG, default: "Debug" — Build configuration
-  -d Threads=<value> [int32], env: THREADS, default: 4
-  -d Verbose=<value> [boolean], env: VERBOSE
-  -d Version=<value> [string] (required), env: VERSION
-```
-
-An environment-only variable is listed by its environment name, `$PACKAGE_FEED [string]`. A
-secret variable is marked "(secret)" and shows no default.
-
-## Dependency tracking
-
-Variable reads are recorded as dependencies. If a variable's value changes between builds, targets using it will be rebuilt — just like file dependencies.
+A `Var` read needs a declaration of its key; an undeclared key fails the target (E-8). A read
+records the **final value**, never the source, so moving an equal value between `XAKE__N`, `-d`
+and `var` rebuilds nothing, and a changed value rebuilds the targets that read it.
 
 ## Secret variables
 
-> Available since Xake 3.13
+Mark a name secret with `Var.secret`, `|> secret` or `|> secretHashed` on a field, or `Secret` /
+`SecretHashed` in a rule. The value comes only from its own sources, usually `XAKE__<KEY>`; `-d` of
+a secret stops the run. Every logger replaces a secret value of 4 or more characters with `***`,
+`--help` shows "(secret)" and no default. The build database keeps only whether the variable was
+set (`secret`: a rotated token rebuilds nothing) or a salted HMAC-SHA256 (`secretHashed`: a changed
+value rebuilds the readers). Children inherit the environment, so prefer it to command-line
+arguments. Details: [variables.md#secrets](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md#secrets).
 
-A token or a license key must not end up in the build database (`.xake`) or in a log. Mark the
-variable secret:
+## Help output
 
-```fsharp
-let vars = {|
-    AcmeApiToken = Var.secret<string>(envVar = "ACME_API_TOKEN", description = "API token") |> required
-    LicenseKey   = Var.string(cliArg = "licenseKey", envVar = "LICENSE_KEY") |> secret
-    DeployKey    = Var.env<string>(envVar = "DEPLOY_KEY") |> secretHashed
-|}
+`--help` lists the declared fields and rules with their `-d` name, environment name, type, default
+and description, and evaluates nothing:
 
-do xakeScript {
-    varschema vars
-
-    command "publish" {
-        let! token = vars.AcmeApiToken
-        do! sh "tool" { env ("ACME_API_TOKEN", token) }
-    }
-}
+```
+Script variables:
+  -d Config=<value> [string], env: XAKE__CONFIG, default: "Debug" — Build configuration
+  -d Version=<value> [string] (required), env: XAKE__VERSION
 ```
 
-* `Var.secret<'t>(envVar = ...)` reads the environment only. `|> secret` works on any variable,
-  before or after `required`/`withDefault`. How the value is resolved does not change.
-* **What the database keeps.** With `secret`, only whether the variable was set, never the value:
-  a rotated token rebuilds nothing, while unset to set (or back) rebuilds. With `secretHashed`,
-  a salted hash (HMAC-SHA256) of the value, so a changed value rebuilds the targets that read it.
-  The rebuild reason names the variable only, for example "Secret variable ACME_API_TOKEN changed".
-* **Masking.** Every logger replaces each secret value of 4 characters or more with `***`: the
-  console, the file log, `--dryrun`, `--dump`, tool output and error messages. Values shorter than
-  4 characters are not masked, and a value a tool transforms (base64, URL-encoded) is not
-  recognised.
-* **`--help`** lists a secret with "(secret)", its name, type and description, never a default.
-* **`-d` is refused** for a `Var.secret`: secret variables come from the environment. For another
-  variable marked `secret`, `-d` is accepted with a warning, because the value is visible in the
-  process list and the shell history.
-* **The name decides.** Once a name is declared secret, a plain `getEnv "ACME_API_TOKEN"` is
-  recorded and masked as a secret too. Declare secrets in `varschema`, so that a clear value an
-  older Xake recorded under that name is replaced by a digest when the database is opened.
-* **Child processes** inherit the environment, so an environment secret reaches tools as it is.
-  A `-d` value reaches a tool only when the script passes it, as with `env` above. Prefer the
-  environment over command-line arguments or msbuild `-p:` properties, which tools echo in their
-  output.
+## Changed in 4.0
+
+* A `Var.*` read needs a declaration of its key (use `getEnv` for the environment).
+* The key of a field is its `name`, else its field name; `cliArg` is only the `-d` name.
+* A field without `envVar` reads `XAKE__<KEY>`, no longer the plain name (`BUILD_CONFIG`): keep the old
+  name with `envVar = "BUILD_CONFIG"`.
+* A name defined twice in the script stops the run; `-d` of a secret or of a `Var.env` field stops it.
+* `ExecOptions.Vars` is `ScriptVars`; the `-d` pairs are in `ExecOptions.CliVars`.
+* The .NET tasks read their variables only from the variable set (see
+  [Dotnet variables](Reference-%7C-Dotnet-Variables)).
+
+The full table is in [variables.md](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md#breaking-changes-since-315).

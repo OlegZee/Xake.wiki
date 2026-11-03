@@ -1,5 +1,7 @@
 # Dotnet frameworks — toolchain discovery
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 How the [.NET tasks](Tasks-%7C-Dotnet) find the .NET SDK, the compilers and the reference
 assemblies, which targets work on which OS, and how to switch. None of this applies to
 `sh "dotnet build ..."`, which runs the SDK the usual way.

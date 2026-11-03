@@ -1,6 +1,7 @@
 # Summary
 
-* [About](Home) — Xake 3.13
+* [About](Home) — Xake 4.0
+* [What's new in 4.0](Whats-New-in-4.0)
 
 ## Getting started
 
@@ -11,6 +12,8 @@
 * [Rules](Reference-%7C-Rules)
   * [Rule selection](Reference-%7C-Rules#rule-selection)
 * [Recipe](Reference-%7C-Recipe)
+* [Patterns](Reference-%7C-Patterns)
+* [Typed targets](Reference-%7C-Typed-Targets)
 * [Filesets](Reference-%7C-Filesets)
 * [Variables](Reference-%7C-Variables)
   * [Secret variables](Reference-%7C-Variables#secret-variables)
@@ -26,7 +29,7 @@
 * [Cp](Tasks-%7C-Cp)
 * [Rm](Tasks-%7C-Rm)
 * [Misc file tasks](Tasks-%7C-Misc-file-tasks)
-* [.NET tasks overview](Tasks-%7C-Dotnet)
+* [.NET tasks overview](Tasks-%7C-Dotnet) (package `Xake.Dotnet`)
   * [Csc](Tasks-%7C-Csc)
   * [Fsc](Tasks-%7C-Fsc)
   * [MSBuild and resources](Tasks-%7C-MSBuild-and-Resources)

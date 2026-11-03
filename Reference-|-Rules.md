@@ -78,6 +78,10 @@ The builder syntax shown above has equivalent operator forms:
 
 Note that `=>` creates a plain phony rule **without** `AlwaysRerun`, unlike `command` which adds it automatically. Use `=>` for one-off actions like `"clean" => rm {dir "out"}` where re-run tracking is not needed.
 
+> **Direction (4.0).** `=>` still compiles without a warning, but `command` (and the typed
+> `Command<'G>`, see [Typed targets](Reference-%7C-Typed-Targets#phony--and-command)) is meant to
+> replace phony rules. Moving a `=>` rule to a command adds `AlwaysRerun`.
+
 ```fsharp
 // operator examples
 "out/app.dll" ..> recipe {
@@ -151,6 +155,10 @@ Rules can use wildcard patterns in file names:
 }
 ```
 
+Patterns follow the 4.0 [pattern grammar](Reference-%7C-Patterns): `{a,b}` alternatives, `[a-z]`
+classes, `\` escapes for the reserved `( ) [ ] { } |`. Rules can also be declared with typed
+groups: [Typed targets](Reference-%7C-Typed-Targets).
+
 Patterns can include path fragments: `"bin/*/app.exe"` matches both `bin/release/app.exe` and `bin/debug/app.exe`.
 
 ### Named capture groups
@@ -181,7 +189,11 @@ A more complex example with multiple groups:
 
 Groups can span multiple path elements: `"(src:a/**)/bin/*.exe"`.
 
-> **Note:** `**` in rule patterns does not match an empty directory segment, unlike filesets.
+> **Changed in 4.0:** `**/` in a rule takes zero or more directories, as in filesets, so `**/*.dll`
+> also matches `a.dll` in the root. Write `*/**/*.dll` to require a directory.
+
+Alternatives go inside the group: `"out/(fwk:*)/(ext:{dll,xml})"` (3.x spelled it `(ext:dll|xml)`, now
+error XP003). A literal `(` in a path is written `\(`.
 
 Patterns may point outside the project root with `..`, for example `"../sibling/(name:*).dll"`.
 

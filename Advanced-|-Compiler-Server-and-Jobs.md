@@ -1,5 +1,7 @@
 # Compiler server and jobs
 
+> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+
 Two knobs for builds with many assemblies: the Roslyn **compiler server**, which saves the C#
 compiler's startup on every compile, and **job limits**, which cap how many compiler processes
 run at once.
@@ -24,8 +26,7 @@ The first that is set wins:
 1. the target's `noserver` or `keepalive <seconds>`;
 2. the script variable `CSC_SERVER`: `on`, `off`, or a number of keepalive seconds
    (case-insensitive; anything else logs a warning and counts as `on`);
-3. the environment variable `XAKE_CSC_SERVER`: `0`, `false`, `no` or `off` turn it off;
-4. the server, with Roslyn's own keepalive of 600 seconds.
+3. the server, with Roslyn's own keepalive of 600 seconds.
 
 ```fsharp
 "out/a.dll" ..> csc { src !!"a.cs"; noserver }        // fresh process
@@ -34,8 +35,10 @@ The first that is set wins:
 
 ```bash
 dotnet fsi build.fsx -- -- build -d CSC_SERVER:off    # whole script
-XAKE_CSC_SERVER=0 dotnet fsi build.fsx -- -- build    # whole process, e.g. on CI
 ```
+
+Since 4.0 the environment variable `XAKE_CSC_SERVER` is no longer read on its own; map it with
+`var "CSC_SERVER" [Env "XAKE_CSC_SERVER"]` (a bogus value now fails the target).
 
 `CSC_SERVER` is read like any variable, so changing it rebuilds the targets that read it.
 For `Csc.run`, the same choice is `RunOptions.Server` (see
@@ -73,12 +76,11 @@ compilers use a lot of memory.
 | Where | Value |
 |---|---|
 | script variable `CSC_JOBS` / `FSC_JOBS` (`var` or `-d`) | a positive integer; `0` or empty is unlimited |
-| else environment variable `XAKE_CSC_JOBS` / `XAKE_FSC_JOBS` | the same |
 | default | unlimited |
 
 ```bash
 dotnet fsi build.fsx -- -- build -d CSC_JOBS:6
-XAKE_FSC_JOBS=2 dotnet fsi build.fsx -- -- build
+dotnet fsi build.fsx -- -- build -d FSC_JOBS:2   # or var "FSC_JOBS" [Env "XAKE_FSC_JOBS"]
 ```
 
 - The limit is taken around the compiler process only, after every input is built. It is

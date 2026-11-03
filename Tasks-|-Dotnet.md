@@ -1,11 +1,13 @@
 # .NET tasks
 
 `Xake.Dotnet` compiles .NET assemblies by calling the compilers directly: `csc` for C#, `fsc`
-for F#, plus `msbuild`, `resourceset` and `resgen`. They ship in the same `Xake` package as the
-engine, so one reference is enough:
+for F#, plus `msbuild`, `resourceset` and `resgen`. Since Xake 4.0 they are **not** part of the
+`Xake` package (the engine alone): they ship in the package `Xake.Dotnet`, developed in
+[OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet) together with the hermetic library
+(see that repository for it), so a script that uses them adds one reference:
 
 ```fsharp
-#r "nuget: Xake"
+#r "nuget: Xake.Dotnet, 4.0.0"
 
 open Xake
 open Xake.Dotnet
@@ -17,7 +19,7 @@ any `netN.0` the SDK knows, `netstandard2.0`/`2.1`, or a .NET Framework such as 
 Both `csc` and `fsc` compile for .NET Framework from Linux, macOS or Windows: the reference
 assemblies are restored from NuGet on first use.
 
-> This page describes Xake 3.13. Before 3.5 the compiler tasks were .NET Framework only and
+> This page describes Xake.Dotnet as of Xake 3.13; the repository above has the current text. Before 3.5 the compiler tasks were .NET Framework only and
 > needed `targetfwk`. Both restrictions are gone.
 
 ## A first look

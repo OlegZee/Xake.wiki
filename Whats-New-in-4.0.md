@@ -55,6 +55,16 @@ fields of a record, with generated paths for `need`. See [Typed targets](Referen
 Phony `=>` still compiles without a warning. The direction is that `Command` replaces it; moving a
 rule adds `AlwaysRerun`. See [Typed targets](Reference-%7C-Typed-Targets#phony--and-command).
 
+## Shorter `rm` and `cp`
+
+A fileset or a mask string can stand on its own line in `rm` and `cp`; the old forms still work.
+See [Tasks | Rm](Tasks-|-Rm) and [Tasks | Cp](Tasks-|-Cp).
+
+```fsharp
+do! rm { !!"out/*.*" -- "out/keep.txt" }
+do! cp { !!"bin/*.dll"; todir "deploy" }
+```
+
 ## Migration checklist
 
 1. Reference `Xake` 4.0.0, and `Xake.Dotnet` 4.0.0 if the script uses `csc`, `fsc` or `msbuild`.

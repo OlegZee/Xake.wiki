@@ -120,18 +120,18 @@ do! dependsOn <| fileset {
 
 ## Pattern syntax
 
-Masks follow the 4.0 [pattern grammar](Reference-%7C-Patterns). In short:
+Masks follow the [pattern grammar](Reference-%7C-Patterns). In short:
 
 | Pattern | Matches |
 | :--- | :--- |
 | `*.fs` | All `.fs` files in the base directory |
 | `**/*.fs` | All `.fs` files recursively |
 | `src/*/main.fs` | `main.fs` in any immediate subdirectory of `src` |
-| `src/**` | every file below `src` (4.0; in 3.x it listed directories) |
+| `src/**` | every file below `src` (since 4.0; in 3.x it listed directories) |
 | `src/**/` | the directories below `src` |
 | `src/{core,tools}/*.cs` | alternatives |
-| `lib[0-9].dll` | a character class (4.0: also in masks) |
-| `obj/` as an exclude | everything below `obj` (4.0) |
+| `lib[0-9].dll` | a character class (since 4.0: also in masks) |
+| `obj/` as an exclude | everything below `obj` (since 4.0) |
 | `..` | Parent directory |
 
 > Write `/` on every OS. `\` as a separator still works but warns (XP110). `( ) [ ] { } |` are
@@ -153,3 +153,21 @@ Masks follow the 4.0 [pattern grammar](Reference-%7C-Patterns). In short:
 | `includefile fileInfo` | Read patterns from a file as includes |
 | `excludefile fileInfo` | Read patterns from a file as excludes |
 | `failonempty true` | Fail if no files match |
+| `casesensitive` | *Since 5.0.* Search case-sensitively (`FilesetOptions.CaseSensitive`) |
+
+## Case
+
+*Since Xake 5.0*
+
+Filesets **ignore case by default on every OS**: `!! "src/*.CS"` also lists `a.cs`. On Windows and macOS this is as before; on Linux
+filesets become case-insensitive. Add `casesensitive` to search with ordinal comparison:
+
+```fsharp
+let exact = fileset {
+    casesensitive
+    includes "src/**/*.cs"
+}
+```
+
+`Path.matches` ignores case on every OS as well. [Rules](Reference-%7C-Rules#case), targets and `File` do not: they are ordinal everywhere, with
+no option, so on Linux `A.cs` and `a.cs` are two files. Two spellings of one file in a run are an error for targets and a warning otherwise.

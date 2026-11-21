@@ -1,6 +1,6 @@
 # Patterns, masks and paths
 
-Xake 4.0 parses rule patterns and fileset masks with **one grammar** (the pattern module,
+Since Xake 4.0 the engine parses rule patterns and fileset masks with **one grammar** (the pattern module,
 `Xake.PatternAst`). Always write `/` as the separator, on every OS. The full text is
 [Patterns, masks and paths](https://github.com/OlegZee/Xake/blob/dev/docs/overview.md#patterns-masks-and-paths).
 
@@ -19,8 +19,16 @@ Xake 4.0 parses rule patterns and fileset masks with **one grammar** (the patter
 | `**` | as a whole segment: zero or more directories |
 | `[abc]` `[a-z]` `[!abc]` | one character from the set, or not from it |
 | `{a,b}` | one of the alternatives (may hold `/` and wildcards): `src/{core,tools}/*.cs` |
-| `(name:body)` | rule patterns only: a named capture, read with `getRuleMatch "name"` or as a typed field |
+| `(name:body)` | rule patterns only: a named capture, read with `m["name"]` or `m?name` after `let! m = matched`, or as a typed field |
 | `\(` `\)` `\[` `\]` `\{` `\}` `\|` | the literal character |
+
+## Case
+
+*Since Xake 5.0*
+
+Rule patterns (and so targets) are matched **ordinally** on every OS: `out/*.DLL` does not match `out/a.dll`, also on Windows and macOS.
+Fileset masks ignore case by default (`casesensitive` in `fileset { }` makes the search ordinal), and so does `Path.matches`. See
+[Rules](Reference-%7C-Rules#case) and [Filesets](Reference-%7C-Filesets#case).
 
 ## What changed from 3.x
 

@@ -72,7 +72,7 @@ built **before** the target is decided. `--content-cutoff=off` gives the 4.0 dec
 Every run ends with a line like
 
 ```
-Run summary: targets run 3, skipped 120, tasks 3, cut-off 1, files hashed 4 (12 ms)
+Run summary: targets run 3, skipped 120, tasks 3, cut-off 1, files hashed 4 (12 ms), schedule critical-path
 ```
 
 See [Content cut-off](Reference-%7C-Content-Cutoff).

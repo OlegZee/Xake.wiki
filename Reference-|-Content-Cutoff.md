@@ -14,14 +14,16 @@ do xakeScript {
         do! writeText (s.Trim())
     }
     target "out/b.txt" {
-        do! need ["out/a.txt"]
+        needs "out/a.txt"        // a static need: compared by content (see below)
         do! writeText "b"
     }
 }
 ```
 
-Edit `in.txt` so that only whitespace changes: `out/a.txt` is rebuilt to the same bytes and
-`out/b.txt` does not rerun. The summary line says `cut-off 1`.
+Edit `in.txt` so that only whitespace changes (twice: a source is cut off from its second move on): `out/a.txt` is rebuilt to the
+same bytes and `out/b.txt` is skipped (`Skipped out/b.txt (up to date)`). The summary line says `cut-off 1`. With
+`do! need ["out/a.txt"]` in the body instead of `needs`, `out/b.txt` would rerun: see
+[What is compared without building](#what-is-compared-without-building).
 
 ## How it decides
 
@@ -64,7 +66,7 @@ its dependents rerun.
 Every run ends with one line:
 
 ```
-Run summary: targets run 3, skipped 120, tasks 3, cut-off 1, files hashed 4 (12 ms)
+Run summary: targets run 3, skipped 120, tasks 3, cut-off 1, files hashed 4 (12 ms), schedule critical-path
 ```
 
 `cut-off` counts targets rebuilt with the same content. The banner and the summary also name the

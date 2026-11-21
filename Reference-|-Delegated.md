@@ -170,7 +170,7 @@ Note that `do! need [...]` is a barrier — wave 2 starts only after wave 1 comp
 
 | Layer | Scope | Key |
 |-------|-------|-----|
-| Worker pool | Local process | `Target.FullName` |
+| Worker pool | Local process | the target (its absolute name) |
 | Executor | Cross-target, cross-process | Identity key (caller-defined) |
 
 These are orthogonal. The executor's dedup is the one that spans machines.

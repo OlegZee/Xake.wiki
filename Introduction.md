@@ -1,6 +1,6 @@
 # Introduction
 
-Xake needs .NET SDK 8.0 or newer and nothing else — the package comes from NuGet. (Scripts that compile with `csc` or `fsc` also reference `Xake.Dotnet`, see [.NET tasks](Tasks-%7C-Dotnet).) Save any of
+Xake 5.0 needs .NET SDK 8.0 or newer and nothing else — the package comes from NuGet. (Scripts that compile with `csc` or `fsc` also reference `Xake.Dotnet`, see [.NET tasks](Tasks-%7C-Dotnet).) Save any of
 the scripts below as `build.fsx` and run it with `dotnet fsi build.fsx`.
 
 ## 1. Hello world
@@ -9,7 +9,7 @@ The smallest useful script: one command that prints a message. `main` is the def
 so no arguments are needed.
 
 ```fsharp
-#r "nuget: Xake, 4.0.0"
+#r "nuget: Xake, 5.0.0"
 
 open Xake
 
@@ -20,7 +20,7 @@ do xakeScript {
 
 Here is what happens:
 
-1. `#r "nuget: Xake, 4.0.0"` — references the Xake NuGet package
+1. `#r "nuget: Xake, 5.0.0"` — references the Xake NuGet package
 2. `open Xake` — brings core types and the `xakeScript`, `recipe` computation expressions into scope
 3. `do xakeScript { ... }` — defines and runs the build script
 4. `command "main" { ... }` — a phony rule: it produces no file and runs every time it is demanded
@@ -33,7 +33,7 @@ Rules are written directly in the body of `xakeScript`. There is no wrapper to p
 targets are built on demand, and only the ones that are actually needed.
 
 ```fsharp
-#r "nuget: Xake, 4.0.0"
+#r "nuget: Xake, 5.0.0"
 
 open Xake
 open Xake.Tasks
@@ -59,7 +59,7 @@ is recorded as a dependency, so the target is rebuilt when, and only when, one o
 changes.
 
 ```fsharp
-#r "nuget: Xake, 4.0.0"
+#r "nuget: Xake, 5.0.0"
 
 open Xake
 open Xake.Tasks
@@ -80,7 +80,9 @@ do xakeScript {
 ```
 
 Create `name.txt` next to the script and run it twice: the second run reports
-`Skipped main (up to date)`. Change `name.txt` and it rebuilds.
+`Skipped main (up to date)`. Change `name.txt` and it rebuilds. Since 5.0 a file whose time moved but whose
+content did not is not a change ([content cut-off](Reference-%7C-Content-Cutoff)), and every run ends with a
+line like `Run summary: targets run 1, skipped 0, ...`.
 
 ## Running builds
 
@@ -150,10 +152,10 @@ do xakeScript {
 
 Here is a simplified version of Xake's own `build.fsx`. Note the single pattern rule that
 builds every library for every target framework — the target being built tells the recipe which
-is which, through `getRuleMatch`:
+is which, through `matched`:
 
 ```fsharp
-#r "nuget: Xake, 4.0.0"
+#r "nuget: Xake, 5.0.0"
 
 open Xake
 open Xake.Tasks
@@ -189,8 +191,8 @@ do xakeScript {
     // one rule builds them all: which library and which framework is asked for
     // is read off the target being built
     targets ["out/(fwk:*)/(lib:*).dll"; "out/(fwk:*)/(lib:*).xml"] {
-        let! framework = getRuleMatch "fwk"
-        let! name = getRuleMatch "lib"
+        let! m = matched
+        let framework, name = m["fwk"], m["lib"]
         let dir = libraries |> List.find (fst >> (=) name) |> snd
 
         do! dependsOn <| fileset {
@@ -236,7 +238,8 @@ See [Filesets](Reference-%7C-Filesets) for the full reference.
 * [Recipe](Reference-%7C-Recipe) — the recipe computation expression
 * [Variables](Reference-%7C-Variables) — declared variables, `-d` and `XAKE__` environment
 * [Patterns](Reference-%7C-Patterns) and [Typed targets](Reference-%7C-Typed-Targets)
-* [What's new in 4.0](Whats-New-in-4.0)
+* [What's new in 5.0](Whats-New-in-5.0) and [4.0](Whats-New-in-4.0)
+* [Rule header](Reference-%7C-Rules#rule-header) and [content cut-off](Reference-%7C-Content-Cutoff) — what 5.0 adds to rules
 * [Settings](Reference-%7C-Settings) — script configuration options
 * [Command Line](Reference-%7C-Command-Line) — CLI flags and options
 * [Dotnet tasks](Tasks-%7C-Dotnet) — compiling C# and F# with `csc` and `fsc`, running `msbuild`

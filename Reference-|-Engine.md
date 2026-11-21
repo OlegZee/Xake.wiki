@@ -74,3 +74,10 @@ let engine = xakeEngine {
     start
 }
 ```
+
+## Run summary
+
+*Since Xake 5.0*
+
+After each run the engine keeps its [run summary](Reference-%7C-Content-Cutoff#run-summary) (targets run and skipped, tasks, cut-off, files
+hashed): read it from `engine.LastSummary` (`RunSummary option`). The engine logs the summary line too when it has a logger.

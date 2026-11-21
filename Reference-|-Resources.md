@@ -1,6 +1,6 @@
 # Resources
 
-> Available since Xake 3.2
+*Since Xake 3.2*
 
 > Not to be confused with .NET *resource files* (`.resx`) — those are handled by the
 > [resgen and resourceset tasks](Tasks-%7C-MSBuild-and-Resources).
@@ -27,8 +27,8 @@ The simplest way to attach a resource to a rule. The resource is acquired before
 
 ```fsharp
 command "restore:(project:*)" {
-    let! proj = getRuleMatch "project"
-    do! sh (sprintf "dotnet restore %s" proj) { () }
+    let! m = matched
+    do! sh (sprintf "dotnet restore %s" m?project) { () }
 } |> requiring restore
 ```
 
@@ -55,18 +55,47 @@ When only part of a recipe needs the resource, or when you need more than 1 unit
 
 ```fsharp
 command "download:(pkg:*)" {
-    let! pkg = getRuleMatch "pkg"
+    let! m = matched
     // only the download itself is throttled, not the checksum verification after it
     do! withResource downloads 1 (recipe {
-        do! sh (sprintf "curl -O https://example.com/%s.tar.gz" pkg) { () }
+        do! sh (sprintf "curl -O https://example.com/%s.tar.gz" m?pkg) { () }
     })
-    do! sh (sprintf "sha256sum -c %s.tar.gz.sha256" pkg) { () }
+    do! sh (sprintf "sha256sum -c %s.tar.gz.sha256" m?pkg) { () }
 }
 ```
 
 `withResource` yields the CPU slot while waiting, so blocked rules do not pin worker threads.
 
+### `requires` — in the rule header
+
+*Since Xake 5.0*
+
+A file rule takes a resource in its [header](Reference-%7C-Rules#rule-header). Unlike `requiring`, the engine takes the lock around the **body
+only**, after the rule's static `needs` are built, so the rule can depend on other rules:
+
+```fsharp
+target "out/schema.sql" {
+    needs "src/schema.json"          // built first, without the lock
+    requires dbWrite                 // held while the body runs; requires (dbWrite, 2) takes two units
+    do! sh "gen-schema" { () }
+}
+```
+
+`rule |> requiring lock` on a file rule means `requires lock`; on a phony rule it still locks the whole recipe. A rule names a resource once
+(`requires` and `requiring` of the same one is an error when the script loads). An up-to-date target never takes its lock.
+
+## Waiting and scheduling
+
+*Since Xake 5.0*
+
+Time spent waiting for a resource (`requires`, `requiring`, `withResource`, and so the `CSC_JOBS` limit of the .NET tasks) is reported as
+`WaitTime`, not `OwnTime`, so the sum of `OwnTime` shows the real parallelism. Waiters of a resource are served by their critical-path key (the
+task with the longest expected remaining chain first), FIFO among equal keys and with `--schedule=as-requested`; see
+[Scheduling](Reference-%7C-Command-Line#scheduling).
+
 ## Need while a resource is held
+
+*Since Xake 3.10* (before, such a `need` was allowed and could hang the build)
 
 > Changed in Xake 3.10. Before, such a `need` was allowed and could hang the build.
 

@@ -65,6 +65,8 @@ All take the optional `name`, `cliArg`, `envVar` and `description` (`Var.env`, `
 
 ## The environment: `XAKE__<KEY>`
 
+*Since Xake 4.0*
+
 A declaration that names no environment variable of its own reads `XAKE__<KEY>` first, where
 `<KEY>` is its key in UPPER_SNAKE case (`buildConfig` gives `XAKE__BUILD_CONFIG`, `CONFIG` gives
 `XAKE__CONFIG`). An explicit `Env "X"` or `envVar = "X"` replaces it. Xake never scans the
@@ -95,6 +97,8 @@ records the **final value**, never the source, so moving an equal value between 
 and `var` rebuilds nothing, and a changed value rebuilds the targets that read it.
 
 ## Secret variables
+
+*Since Xake 3.13*
 
 Mark a name secret with `Var.secret`, `|> secret` or `|> secretHashed` on a field, or `Secret` /
 `SecretHashed` in a rule. The value comes only from its own sources, usually `XAKE__<KEY>`; `-d` of

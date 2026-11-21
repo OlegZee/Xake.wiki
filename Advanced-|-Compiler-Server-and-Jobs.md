@@ -1,6 +1,6 @@
 # Compiler server and jobs
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 Two knobs for builds with many assemblies: the Roslyn **compiler server**, which saves the C#
 compiler's startup on every compile, and **job limits**, which cap how many compiler processes
@@ -8,7 +8,7 @@ run at once.
 
 ## The compiler server
 
-*Since 3.4.*
+*Since Xake 3.4*
 
 `csc` compiles through the Roslyn compiler server (`VBCSCompiler`) by default. Xake passes
 `/shared` to `csc.dll`, which then acts as a thin client: it connects to the server next to
@@ -25,8 +25,10 @@ The first that is set wins:
 
 1. the target's `noserver` or `keepalive <seconds>`;
 2. the script variable `CSC_SERVER`: `on`, `off`, or a number of keepalive seconds
-   (case-insensitive; anything else logs a warning and counts as `on`);
-3. the server, with Roslyn's own keepalive of 600 seconds.
+   (case-insensitive; an empty value is unset; anything else fails the target);
+3. the script variable `XAKE_CSC_SERVER`: `on` or `off` (also `true`/`yes`/`1`, `false`/`no`/`0`;
+   anything else fails the target);
+4. the server, with Roslyn's own keepalive of 600 seconds.
 
 ```fsharp
 target "out/a.dll" { do! csc { src !!"a.cs"; noserver } }        // fresh process
@@ -37,8 +39,9 @@ target "out/b.dll" { do! csc { src !!"b.cs"; keepalive 30 } }    // server exits
 dotnet fsi build.fsx -- -- build -d CSC_SERVER:off    # whole script
 ```
 
-Since 4.0 the environment variable `XAKE_CSC_SERVER` is no longer read on its own; map it with
-`var "CSC_SERVER" [Env "XAKE_CSC_SERVER"]` (a bogus value now fails the target).
+Since Xake.Dotnet 4.0 both are read from the variable set only, not from the environment. To take
+`XAKE_CSC_SERVER` from the environment (a CI switch), say so in the script:
+`var "XAKE_CSC_SERVER" [Env "XAKE_CSC_SERVER"]`.
 
 `CSC_SERVER` is read like any variable, so changing it rebuilds the targets that read it.
 For `Csc.run`, the same choice is `RunOptions.Server` (see
@@ -67,7 +70,7 @@ dotnet <dir>/VBCSCompiler.dll -shutdown             # the server of any compiler
 
 ## Limiting concurrent compiles: `CSC_JOBS`, `FSC_JOBS`
 
-*Since 3.10.*
+*Since Xake 3.10*
 
 `-t` caps every running recipe. `CSC_JOBS` caps only the csc processes below that, and
 `FSC_JOBS` the fsc ones, so restores, copies and other work still use every slot. Useful when
@@ -80,7 +83,7 @@ compilers use a lot of memory.
 
 ```bash
 dotnet fsi build.fsx -- -- build -d CSC_JOBS:6
-dotnet fsi build.fsx -- -- build -d FSC_JOBS:2   # or var "FSC_JOBS" [Env "XAKE_FSC_JOBS"]
+dotnet fsi build.fsx -- -- build -d FSC_JOBS:2   # or in the script: var "FSC_JOBS" [Env "XAKE_FSC_JOBS"]
 ```
 
 - The limit is taken around the compiler process only, after every input is built. It is
@@ -93,6 +96,8 @@ dotnet fsi build.fsx -- -- build -d FSC_JOBS:2   # or var "FSC_JOBS" [Env "XAKE_
 
 ## Your own budget: `throttle`
 
+*Since Xake 3.10*
+
 To share one limit between csc, fsc and other heavy work, or size it from the machine, give a
 compilation the script's own [resource](Reference-%7C-Resources):
 
@@ -101,7 +106,8 @@ let heavy = Resource.newResource "heavy" 4
 
 do xakeScript {
     target "(n:*).dll" {
-        let! n = getRuleMatch "n"
+        let! m = matched
+        let n = m["n"]
         do! csc { src !!(n + ".cs"); throttle (heavy, 1) }
     }
 }
@@ -113,7 +119,9 @@ The compiler launch then acquires `heavy`, one unit per compile, at the same pla
 
 ## Do not wrap compiles in `withResource`
 
-Since 3.10, a `need` of a rule target inside `withResource` fails, because it could deadlock
+*Since Xake 3.10*
+
+A `need` of a rule target inside `withResource` fails, because it could deadlock
 the build. A compile needs its sources and references, so a `withResource` around a compile
 recipe hits that check. Use `CSC_JOBS`/`FSC_JOBS` or `throttle`: they acquire only around the
 compiler process, after every input is built. If the script takes the same resource elsewhere,

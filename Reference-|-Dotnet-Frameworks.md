@@ -1,6 +1,6 @@
 # Dotnet frameworks — toolchain discovery
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 How the [.NET tasks](Tasks-%7C-Dotnet) find the .NET SDK, the compilers and the reference
 assemblies, which targets work on which OS, and how to switch. None of this applies to
@@ -18,6 +18,8 @@ The host is always modern .NET. .NET Framework and mono are only ever compilatio
 
 ## The default target framework
 
+*Since Xake 3.5*
+
 With no `targetfwk` in the block and no `NETFX-TARGET` variable, `csc` and `fsc` target the
 .NET of the SDK the build runs on: `net10.0` when `dotnet --version` in the project root prints
 10.0.x. It comes from the SDK's own `Microsoft.NETCoreSdk.BundledVersions.props`, so a
@@ -28,7 +30,7 @@ fail asking for a target framework.
 
 | Kind | Names |
 |---|---|
-| .NET | `net5.0` and later, as far as the SDK knows them: `net6.0`, `net8.0`, `net10.0`; also `sdk-net10.0`. A platform moniker such as `net8.0-windows` compiles against its base framework's pack |
+| .NET | `net5.0` and later, as far as the SDK knows them: `net6.0`, `net8.0`, `net10.0`; also `sdk-net10.0`. A platform moniker such as `net8.0-windows` compiles against its base framework's pack (since Xake 3.8) |
 | netstandard | `netstandard2.0`, `netstandard2.1` |
 | .NET Framework | `net20 net35 net40 net45 net451 net452 net46 net461 net462 net47 net471 net472 net48`, in many spellings: `net-4.6.2`, `4.6.2`, `net462` and `sdk-net462` are the same |
 | mono | `mono-20`, `mono-35`, `mono-40`, `mono-45` (also `mono-4.5`, ...) |
@@ -54,7 +56,7 @@ a .NET Framework installation nor the Windows registry is consulted. This is wha
 5. `%ProgramFiles%\dotnet`.
 
 Inside it, the SDK is the one `dotnet --version` reports in the project root, so a
-`global.json` in the project root or above it applies, `rollForward` included. With no
+`global.json` in the project root or above it applies, `rollForward` included (since Xake 3.4). With no
 `global.json` that is the newest SDK. If the pinned SDK is not installed, the newest one is
 used and a warning names the version `global.json` asked for. The probe runs once per project
 root per process.
@@ -69,9 +71,9 @@ and restored there on first use:
 
 | Target | Reference assemblies | Version |
 |---|---|---|
-| `net5.0` and later | the targeting pack installed with the SDK, `<dotnet>/packs/Microsoft.NETCore.App.Ref/<v>/ref/<tfm>`; when none is installed, the NuGet package `Microsoft.NETCore.App.Ref` | the version the SDK names for that framework; `NETCORE_REF_VERSION` pins it to a NuGet version |
+| `net5.0` and later | the targeting pack installed with the SDK, `<dotnet>/packs/Microsoft.NETCore.App.Ref/<v>/ref/<tfm>`; when none is installed, the NuGet package `Microsoft.NETCore.App.Ref` | the version the SDK names for that framework; `NETCORE_REF_VERSION` pins it to a NuGet version (since Xake 3.6) |
 | `netstandard2.0` | NuGet `NETStandard.Library`, `build/netstandard2.0/ref` | 2.0.3, or `NETSTANDARD_LIBRARY_VERSION` |
-| `netstandard2.1` | NuGet `NETStandard.Library.Ref`, `ref/netstandard2.1` | 2.1.0, or `NETSTANDARD_LIBRARY_REF_VERSION` |
+| `netstandard2.1` | NuGet `NETStandard.Library.Ref`, `ref/netstandard2.1` | 2.1.0, or `NETSTANDARD_LIBRARY_REF_VERSION` (since Xake 3.6) |
 | .NET Framework | NuGet `Microsoft.NETFramework.ReferenceAssemblies.<moniker>`, `build/.NETFramework/<v>` and its `Facades` | 1.0.3, or `NETFX_REFERENCE_ASSEMBLIES_VERSION` |
 
 - Versions are exact. Another version that happens to be in the package folder is not used.
@@ -82,7 +84,9 @@ and restored there on first use:
 - **Restore.** A missing package is fetched through a generated project under
   `obj/xake/restore/`, so the repository's `nuget.config` and private feeds apply. The first
   build on a clean machine therefore needs network access, or a feed. `NUGET_FETCH=off` turns
-  downloading off.
+  downloading off (since Xake 3.6).
+
+**Hermetic imports.** `Import.record` of the hermetic library takes .NET Framework reference assemblies from the same package on every OS, even on Windows with a targeting pack installed (since Xake.Dotnet 4.4; see [Hermetic library](Tasks-%7C-Dotnet#hermetic-library)). The compiler tasks above still prefer the installed Framework on Windows.
 
 **fsc extras.** fsc also gets an `FSharp.Core` and, for .NET Framework, a `netstandard.dll`
 facade. See [Fsc](Tasks-%7C-Fsc#net-framework-and-netstandard-from-any-host).

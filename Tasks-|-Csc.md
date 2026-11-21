@@ -1,6 +1,6 @@
 # Csc — the C# compiler task
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 `csc { ... }` compiles C# sources into one assembly. It is part of
 [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
@@ -14,6 +14,8 @@ of the SDK the build runs on (`net10.0` on SDK 10.0.x), compiled against the SDK
 targeting pack: nothing else is needed.
 
 ## Running the result: `runtimeconfig.json`
+
+*Since Xake 3.6*
 
 csc writes only the assembly. `dotnet out/hello.dll` also needs
 `out/hello.runtimeconfig.json`. Xake writes it when, and only when, the rule declares it as a
@@ -67,8 +69,8 @@ whole script.
 
 | Operation | Argument | Effect |
 |---|---|---|
-| `src` | `Fileset` | source files |
-| `out` | `File` | output file (default: the rule's target) |
+| `src` | `Fileset` | source files (masks ignore case on every OS, Xake 5.0; `casesensitive` in the fileset opts out) |
+| `out` | `File` | output file (default: the rule's target; the record's `Out` is a `File option`) |
 | `target` | `TargetType` | `Auto` (default, from the output's extension), `Exe`, `Library`, `WinExe`, `Module`, `AppContainerExe`, `WinmdObj` |
 | `platform` | `TargetPlatform` | `AnyCpu` (default), `AnyCpu32Preferred`, `X64`, `X86`, `ARM`, `Itanium` |
 | `targetfwk` | `string` | framework to compile against: `net10.0`, `netstandard2.0`, `net-4.6.2`, ... (default: `NETFX-TARGET`, else the SDK's own .NET) |
@@ -76,23 +78,28 @@ whole script.
 | `refif` | `bool * Fileset` | add references when the condition holds |
 | `refs` | `Fileset` | replace the references |
 | `grefs` | `string list` | framework assemblies by file name (`["System.dll"]`), resolved against the target framework's reference directory |
-| `resources` / `resourceslist` | `ResourceFileset` / list | embedded resources; a `.resx` is compiled first (see [MSBuild and resources](Tasks-%7C-MSBuild-and-Resources)) |
+| `resources` / `resourceslist` | `ResourceFileset` / list | embedded resources; a `.resx` or `.restext` is compiled first (`.restext` since Xake.Dotnet 4.3; see [MSBuild and resources](Tasks-%7C-MSBuild-and-Resources)) |
 | `define` | `string list` | conditional compilation symbols |
 | `unsafe` | `bool` | allow unsafe code |
 | `args` | `string list` | extra compiler arguments, appended last |
 | `nofailonerror` | — | a compile error does not fail the build |
 | `cscpath` | `string` | run this compiler instead of the one discovered; overrides `toolset` |
-| `toolset` | `string` (version) | take the compiler from the `Microsoft.Net.Compilers.Toolset` package of that version (below) |
-| `noserver` | — | compile in a fresh process, not through the compiler server |
-| `keepalive` | `int` (seconds) | idle time after which a compiler server this build starts exits |
-| `throttle` | `Resource * int` | launch the compiler under the script's own resource, in place of `CSC_JOBS` |
-| `project` | `string` | compose from a project description, see [Project descriptions](Tasks-%7C-Project-Descriptions) |
-| `resolve` | — | return the resolved compilation instead of compiling; must be last (see [Compiler runner](Advanced-%7C-Compiler-Runner)) |
+| `toolset` | `string` (version) | take the compiler from the `Microsoft.Net.Compilers.Toolset` package of that version (below) (since Xake 3.4) |
+| `noserver` | — | compile in a fresh process, not through the compiler server (since Xake 3.4) |
+| `keepalive` | `int` (seconds) | idle time after which a compiler server this build starts exits (since Xake 3.4) |
+| `throttle` | `Resource * int` | launch the compiler under the script's own resource, in place of `CSC_JOBS` (since Xake 3.10) |
+| `project` | `string` | compose from a project description, see [Project descriptions](Tasks-%7C-Project-Descriptions) (since Xake 3.9) |
+| `resolve` | — | return the resolved compilation instead of compiling; must be last (see [Compiler runner](Advanced-%7C-Compiler-Runner)) (since Xake 3.4) |
 
 `noserver`, `keepalive` and `throttle` are covered on
 [Compiler server and jobs](Advanced-%7C-Compiler-Server-and-Jobs).
 
+`lock`, `config` and `packages` are not in the table: they come from the hermetic assembly
+(`open Xake.Hermetic.Dotnet`), see [Hermetic library](Tasks-%7C-Dotnet#hermetic-library).
+
 ## A pinned compiler: `toolset`
+
+*Since Xake 3.4*
 
 By default the compiler is the SDK's own `csc.dll` (the SDK `global.json` selects, else the
 newest installed). `toolset` takes it from the `Microsoft.Net.Compilers.Toolset` NuGet package
@@ -126,6 +133,8 @@ framework.
 
 ## Record syntax: `Csc.compile`
 
+*Since Xake 3.4*
+
 `Csc.compile` takes a `CscSettingsType` and returns the recipe that compiles. It is what
 `csc { ... }` itself runs. `CscSettings` holds the defaults:
 
@@ -138,13 +147,54 @@ target "hw.exe" {
 It replaces the 3.3 function `Csc settings`: `do! Csc settings` becomes
 `do! Csc.compile settings`.
 
+Since Xake.Dotnet 5.0 `Out` is a `File option`: `{ CscSettings with Out = Some (File.make "a.dll") }`,
+and `None` (the default) takes the rule's target. `File.undefined` no longer exists.
+
+## satellite
+
+*Since Xake.Dotnet 4.3*
+
+`satellite { }` builds a satellite assembly, `<culture>/<Asm>.resources.dll`, for an already built
+main assembly (the `template`), with no project and no lock. The rule's target is the output and
+its folder is the culture:
+
+```fsharp
+open Xake.Typed
+type SatelliteG = { cfg: string; fwk: string; name: string; culture: string; asm: string }
+let Satellite = Target<SatelliteG> "out/(cfg:*)/(fwk:*)/(name:*)/(culture:*)/(asm:*).resources.dll"
+
+Satellite.Rule (fun m ->
+    satellite {
+        template $"out/{m.cfg}/{m.fwk}/{m.name}/{m.name}.dll"   // version, attributes, public key, framework
+        keyfile "key.snk"                                       // or publicsign / delaysign; none for an unsigned template
+        resources (resourceset { prefix "Lib"; basedir $"translations/{m.culture}"; includes "**/*.resx" })
+    })
+```
+
+- The version, attributes, public key, target framework and the neutral resources' names are read
+  from the template's metadata, so a satellite matches the main assembly on every OS. The template
+  is a dependency; it need not be built by this script.
+- `.resx` and `.restext` files are compiled, any other file is embedded as it is. The culture
+  suffix of a file name is replaced by the target's culture (`Strings.ja.resx` in `ja/` becomes
+  `Lib.Strings.ja.resources`).
+- Checks: the culture's spelling (`zh-CN`), the public key token against the template's, and each
+  `X.<culture>.resources` against its `X.resources` (a warning, or a failure with
+  `neutralcheck NeutralCheck.Fail`).
+- Other operations: `attribute name value` (replaces a read attribute), `targetfwk` (checked against
+  the template's), `args`, `failonerror false`.
+
+Which cultures to build is the script's: it `need`s the targets. Full reference:
+[tasks.md](https://github.com/OlegZee/Xake.Dotnet/blob/master/docs/tasks.md#satellite). For satellites
+from a recorded lock see [Hermetic library](Tasks-%7C-Dotnet#hermetic-library).
+
 ## Notes
 
 - The output directory is created before compiling.
+- The compiler and every other tool receive paths in the OS form (`File.getSysFileName`), as before; the log names targets relative to the project root (Xake 5.0).
 - Every file the command line names (sources, references, resources, the framework's own
   references) becomes a dependency of the target.
 - The arguments go into a response file. Paths with spaces, including an SDK under
-  `C:\Program Files\dotnet`, are quoted by Xake.
+  `C:\Program Files\dotnet`, are quoted by Xake (since Xake 3.11).
 - Compiler errors and warnings are logged at `Error` and `Warning`. A failed compile repeats
   its first errors in the failure message. See
   [MSBuild and resources](Tasks-%7C-MSBuild-and-Resources#how-tool-output-is-logged).

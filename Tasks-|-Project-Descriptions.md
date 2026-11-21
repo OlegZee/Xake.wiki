@@ -1,15 +1,17 @@
 # Project descriptions
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
-*Since 3.9.*
+*Since Xake 3.9*
 
 A project description, `xake.project.json`, says what a project is: its sources, resources,
 defines, options and references. `csc { project "..." }` and `fsc { project "..." }` compile
 from it, so the build script only says which projects exist and where their outputs go.
 
 It is data only: no msbuild runs, no package is restored. It suits simple projects and
-ASP.NET Core projects whose only dependency is a shared framework.
+ASP.NET Core projects whose only dependency is a shared framework. The import from `.csproj`/`.fsproj`,
+package restore and `config`/`packages` operations of a block belong to the hermetic library
+([Hermetic library](Tasks-%7C-Dotnet#hermetic-library)); a description that needs them is rejected here.
 
 ```fsharp
 open Xake
@@ -17,7 +19,8 @@ open Xake.Dotnet
 
 do xakeScript {
     target "out/(fwk:*)/Sample.dll" {
-        let! fwk = getRuleMatch "fwk"
+        let! m = matched
+        let fwk = m["fwk"]
         do! csc { targetfwk fwk; project "src/Sample/xake.project.json" }
     }
     target "out/net8.0/Web.dll" { do! csc { project "src/Web/xake.project.json" } }
@@ -45,7 +48,8 @@ do xakeScript {
 }
 ```
 
-The JSON schema is `docs/schemas/xake.project.schema.json` in the Xake repository.
+The JSON schema is `docs/schemas/xake.project.schema.json` in the
+[Xake.Dotnet repository](https://github.com/OlegZee/Xake.Dotnet/blob/master/docs/schemas/xake.project.schema.json).
 
 ## Fields
 
@@ -61,7 +65,7 @@ folder, which is also the compiler's working directory. The project file itself 
 | `language` (required) | `csharp` or `fsharp` | must match the task (`csc`/`fsc`) |
 | `kind` | `library` (default) or `exe` | `/target:` unless the block gives `target` |
 | `frameworks` (required) | target frameworks | `targetfwk` picks one, else the only one, else `NETFX-TARGET` |
-| `sources` (required) | files or masks in compile order; `!` excludes | expanded on each build, so an added file rebuilds; listed order when no entry has a wildcard |
+| `sources` (required) | files or masks in compile order; `!` excludes | expanded on each build, so an added file rebuilds; listed order when no entry has a wildcard, sorted (ordinal) otherwise |
 | `resources` | `{ file, name? }` | embedded; a `.resx` is compiled first; the default name is msbuild's |
 | `defines` | | added to the SDK's framework symbols (`NET8_0_OR_GREATER`, ...) |
 | `references` | `System.Windows.Forms` by name, `lib/Foo.dll` by path | by name: `grefs` (plus the SDK's implicit ones for .NET Framework); by path: `ref` |
@@ -71,7 +75,7 @@ folder, which is also the compiler's working directory. The project file itself 
 | `options` | `doc`, `langVersion`, `warningsAsErrors`, `noWarn`, `nullable`, `keyFile`, `args` | below |
 | `internalsVisibleTo` | friend assemblies, names or `{ name, key }` | a generated source |
 | `assemblyAttributes` | `{ type, args? }` | the same generated source |
-| `byFramework` | per-framework `defines`, `references`, `frameworkReferences`, `args`, `resources` | appended for the chosen framework |
+| `byFramework` | per-framework `defines`, `references`, `frameworkReferences`, `packages`, `args`, `resources` | appended for the chosen framework |
 | `package` | packing metadata | not used by the compile |
 
 Unknown fields are errors, and every error names the field, e.g.
@@ -129,7 +133,7 @@ Each rejection names the description:
 - a description with `packages` for the chosen framework: the composed compile does not
   restore packages;
 - a `projectRefs` entry whose output is not among the block's `ref`;
-- a culture-specific resource (`Strings.de.resx`): satellite assemblies are not built;
+- a culture-specific resource (`Strings.de.resx`): a description does not build satellite assemblies (use [`satellite`](Tasks-%7C-Csc#satellite), or a recorded lock);
 - a description of the other language (`fsc` with a C# description);
 - several `frameworks` and no `targetfwk`.
 
@@ -145,6 +149,9 @@ Each rejection names the description:
 | `Description.find fileset name` | the description named `name` among the files of a fileset |
 | `Description.save path project` | write it in the fixed format (in a recipe) |
 | `Description.beside projectFile` | the `xake.project.json` path next to a project file |
+| `Description.format project` | the text `save` writes |
+| `Description.write path project` | write unless the file already holds the same text; returns whether it wrote |
+| `Description.names projects` | the project names, in order |
 
 `save` writes a stable format: fields in schema order, empty fields left out, two-space indent,
 LF line ends. A description therefore changes only when its content does.

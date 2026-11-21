@@ -1,8 +1,8 @@
 # Compiler runner — `resolve`, `Csc.run`, `Fsc.run`
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
-*Since 3.4 (csc) and 3.5 (fsc).*
+*Since Xake 3.4 (csc) and Xake 3.5 (fsc)*
 
 A `csc { }` or `fsc { }` block does two things: it **resolves** its settings into one record
 that holds the exact compiler command line, and it **runs** that record. The two steps are
@@ -25,6 +25,11 @@ command "show" {
 - Inside a file rule, `out` is optional (the output is the rule's target). Outside one, set
   `out`.
 - Record syntax: `Csc.ofSettings settings` and `Fsc.ofSettings settings` do the same.
+  In the settings record `Out` is a `File option` since Xake.Dotnet 5.0.
+- With `HERMETIC=on` the resolve step also checks that the compilation names only paths under the
+  project root and the package folder ([Dotnet variables](Reference-%7C-Dotnet-Variables#hermetic)).
+- A lock entry of the hermetic library is a `Csc` or `Fsc` as well, replayed by the same runner
+  ([Hermetic library](Tasks-%7C-Dotnet#hermetic-library)).
 
 ## Running it: `Csc.run`, `Fsc.run`
 
@@ -101,15 +106,15 @@ when `FailOnError` is set. An empty hash is not checked.
 |---|---|---|
 | `FailOnError` | a compile error fails the build | `true` |
 | `CscPath` | compiler executable overriding the one the `Csc` names | `None` |
-| `Server` | `Shared of keepAlive: int option` or `InProcess` | `Shared None`, unless env `XAKE_CSC_SERVER` is `0`/`false`/`no`/`off` |
+| `Server` | `Shared of keepAlive: int option` or `InProcess` | `Shared None` |
 | `Environment` | environment variables of the compiler process | `[]` |
-| `Throttle` | `(Resource * int) option`: the script's resource and units per compile, in place of `CSC_JOBS` | `None` |
+| `Throttle` | `(Resource * int) option`: the script's resource and units per compile, in place of `CSC_JOBS` (since Xake 3.10) | `None` |
 
 ```fsharp
 do! Csc.run { RunOptions.Default with Server = InProcess; FailOnError = false } c
 ```
 
-`RunOptions.Default` does not read the `CSC_SERVER` script variable; `Csc.runOptions settings`
+`RunOptions.Default` reads no variable; it does not read `CSC_SERVER` or `XAKE_CSC_SERVER`; `Csc.runOptions settings`
 does, and also fills `Environment` for the mono and registry toolchains. Use it when running a
 resolved compilation on those toolchains.
 
@@ -120,7 +125,7 @@ resolved compilation on those toolchains.
 | `FailOnError` | a compile error fails the build | `true` |
 | `FscPath` | compiler executable overriding the one the `Fsc` names, run directly | `None` |
 | `Environment` | environment variables of the compiler process | `[]` |
-| `Throttle` | the script's resource and units per compile, in place of `FSC_JOBS` | `None` |
+| `Throttle` | the script's resource and units per compile, in place of `FSC_JOBS` (since Xake 3.10) | `None` |
 
 There is no compiler server for fsc. The labels overlap `RunOptions`', so write
 `{ FscRunOptions.Default with FscRunOptions.FailOnError = false }`.

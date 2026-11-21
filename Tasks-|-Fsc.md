@@ -1,6 +1,6 @@
 # Fsc — the F# compiler task
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 `fsc { ... }` compiles F# sources into one assembly. It has the same shape as
 [Csc](Tasks-%7C-Csc) and is part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
@@ -22,7 +22,9 @@ explicitly rather than with a mask: `src (!!"src/Types.fs" + "src/Logic.fs" + "s
 
 ## .NET Framework and netstandard, from any host
 
-Since 3.5, fsc compiles for .NET Framework on Linux and macOS as well as Windows:
+*Since Xake 3.5*
+
+fsc compiles for .NET Framework on Linux and macOS as well as Windows:
 
 ```fsharp
 target "out/app.exe" {
@@ -62,25 +64,25 @@ At run time:
 | Operation | Argument | Effect |
 |---|---|---|
 | `src` | `Fileset` | sources, in compile order |
-| `out` | `File` | output (default: the rule's target) |
+| `out` | `File` | output (default: the rule's target; the record's `Out` is a `File option`) |
 | `target` | `TargetType` | `Auto` (default, from the extension), `Library`, `Exe`, `WinExe`, ... |
 | `targetfwk` | `string` | `net10.0`, `netstandard2.0`, `net-4.6.2`, ... (default: `NETFX-TARGET`, else the SDK's own .NET) |
 | `ref` / `refif` / `refs` | `Fileset` | add / add when / replace references (`-r:`) |
 | `grefs` | `string list` | framework assemblies by file name, resolved against the target framework's reference directory |
 | `resources` / `resourceslist` | `ResourceFileset` | embedded resources; a `.resx` is compiled to `obj/xake/<name>/*.resources` |
 | `define` | `string list` | conditional compilation symbols, one `--define:` each |
-| `doc` | `File` | XML documentation file |
+| `doc` | `File` | XML documentation file (the record's `Doc` is a `File option`) |
 | `notailcalls` | — | `--tailcalls-` |
 | `noframework` | — | kept for compatibility; `--noframework` is always passed |
 | `fscver` | `string` | compiler version; read by the Windows registry provider only (also `FSCVER`) |
 | `platform` | `TargetPlatform` | recorded, not passed to fsc |
 | `args` | `string list` | extra arguments, appended last |
 | `nofailonerror` | — | a compile error does not fail the build |
-| `throttle` | `Resource * int` | launch the compiler under the script's own resource, in place of `FSC_JOBS` |
-| `project` | `string` | compose from a project description, see [Project descriptions](Tasks-%7C-Project-Descriptions) |
-| `resolve` | — | return the resolved `Fsc` instead of compiling; must be last (see [Compiler runner](Advanced-%7C-Compiler-Runner)) |
+| `throttle` | `Resource * int` | launch the compiler under the script's own resource, in place of `FSC_JOBS` (since Xake 3.10) |
+| `project` | `string` | compose from a project description, see [Project descriptions](Tasks-%7C-Project-Descriptions) (since Xake 3.9) |
+| `resolve` | — | return the resolved `Fsc` instead of compiling; must be last (see [Compiler runner](Advanced-%7C-Compiler-Runner)) (since Xake 3.5) |
 
-A `.runtimeconfig.json` declared next to the output is written as for csc:
+*A `.runtimeconfig.json` declared next to the output: since Xake 3.6.* It is written as for csc:
 
 ```fsharp
 targets ["out/hw.dll"; "out/hw.runtimeconfig.json"] { do! fsc { src !!"hw.fs" } }
@@ -100,22 +102,25 @@ with spaces are handled.
 
 ```fsharp
 targets ["temp/app.dll"; "temp/app.xml"] {
-    let! [appfile; xmlfile] = getTargetFiles()
+    let! files = getTargetFiles()
+    let appfile, xmlfile = files.[0], files.[1]
     do! Fsc.compile {
         FscSettings with
             Src = !! "temp/hello.fs"
-            Out = appfile
-            Doc = xmlfile
+            Out = Some appfile
+            Doc = Some xmlfile
             CommandArgs = ["--utf8output"]
     }
 }
 ```
 
-`Fsc.compile` replaces the 3.4 function `Fsc settings`: `do! Fsc settings` becomes
-`do! Fsc.compile settings`. The example is from `samples/features.fsx`.
+`Fsc.compile` replaces the function `Fsc settings`: `do! Fsc settings` becomes
+`do! Fsc.compile settings`. Since Xake.Dotnet 5.0 `Out` and `Doc` are `File option`
+(`None` takes the rule's target, and no documentation file); `File.undefined` no longer exists.
 
 ## Notes
 
+- Source masks ignore case on every OS (Xake 5.0); `casesensitive` in the fileset opts out.
 - `define` emits one `--define:` per symbol: fsc reads `--define:A;B` as a single symbol
   named `A;B`.
 - fsc creates the directory of the output, and the task creates that of `doc`.

@@ -1,6 +1,6 @@
 # Dotnet variables
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 The script variables the [.NET tasks](Tasks-%7C-Dotnet) read. Set them in the script or on the
 command line, like any [variable](Reference-%7C-Variables):
@@ -18,7 +18,7 @@ do xakeScript {
 dotnet fsi build.fsx -- -- build -d NETFX-TARGET:net-4.6.2 -d CSC_SERVER:off
 ```
 
-**4.0:** the tasks read these names only from the variable set, never from the process
+*Since Xake.Dotnet 4.0:* the tasks read these names only from the variable set, never from the process
 environment on their own. To take one from the environment, say so in the script, for example
 `var "NUGET_PACKAGES" [Env "NUGET_PACKAGES"]` or `var "CSC_JOBS" [Env "XAKE_CSC_JOBS"]`; `-d` works
 as before. A switch with a bogus value (`NUGET_FETCH`, `CSC_SERVER`) now fails the target that
@@ -43,9 +43,10 @@ See [Dotnet frameworks](Reference-%7C-Dotnet-Frameworks) for names and providers
 
 | Variable | Effect |
 |---|---|
-| `CSC_TOOLSET` | `Microsoft.Net.Compilers.Toolset` version for every `csc` with no `toolset`; empty or unset: the SDK's compiler |
-| `CSC_SERVER` | Roslyn compiler server for `csc`: `on`, `off`, or keepalive seconds; overridden by a target's `noserver`/`keepalive` |
-| `CSC_JOBS` / `FSC_JOBS` | at most this many `csc` / `fsc` processes at once; `0` or unset: unlimited; not a dependency |
+| `CSC_TOOLSET` | `Microsoft.Net.Compilers.Toolset` version for every `csc` with no `toolset`; empty or unset: the SDK's compiler (since Xake 3.4) |
+| `CSC_SERVER` | Roslyn compiler server for `csc`: `on`, `off`, or keepalive seconds; overridden by a target's `noserver`/`keepalive` (since Xake 3.4) |
+| `XAKE_CSC_SERVER` | the same switch when `CSC_SERVER` is unset: `on` or `off` (also `true`/`yes`/`1`, `false`/`no`/`0`); default `on`. A build variable: the environment counts only through `var "XAKE_CSC_SERVER" [Env "XAKE_CSC_SERVER"]` |
+| `CSC_JOBS` / `FSC_JOBS` | at most this many `csc` / `fsc` processes at once; `0` or unset: unlimited; not a dependency (since Xake 3.10) |
 
 Details: [Csc](Tasks-%7C-Csc#a-pinned-compiler-toolset) and
 [Compiler server and jobs](Advanced-%7C-Compiler-Server-and-Jobs).
@@ -54,13 +55,15 @@ Details: [Csc](Tasks-%7C-Csc#a-pinned-compiler-toolset) and
 
 | Variable | Default | Effect |
 |---|---|---|
-| `NETCORE_REF_VERSION` | — | pins of `Microsoft.NETCore.App.Ref`, one per major.minor, e.g. `6.0.36;7.0.20` |
+| `NETCORE_REF_VERSION` | — | pins of `Microsoft.NETCore.App.Ref`, one per major.minor, e.g. `6.0.36;7.0.20` (since Xake 3.6) |
 | `NETSTANDARD_LIBRARY_VERSION` | 2.0.3 | `NETStandard.Library` version for netstandard2.0 |
-| `NETSTANDARD_LIBRARY_REF_VERSION` | 2.1.0 | `NETStandard.Library.Ref` version for netstandard2.1 |
+| `NETSTANDARD_LIBRARY_REF_VERSION` | 2.1.0 | `NETStandard.Library.Ref` version for netstandard2.1 (since Xake 3.6) |
 | `NETFX_REFERENCE_ASSEMBLIES_VERSION` | 1.0.3 | `Microsoft.NETFramework.ReferenceAssemblies.*` version for .NET Framework |
 | `FSHARP_CORE_VERSION` | 8.0.100 | `FSharp.Core` package fsc references; for a `netN.0` target only when set, else the SDK's own |
 
 ### `NETCORE_REF_VERSION`
+
+*Since Xake 3.6*
 
 Without it, a `netN.0` target compiles against the targeting pack installed with the SDK, at
 the version the SDK names, and downloads the NuGet package only when no pack is installed. The
@@ -80,6 +83,8 @@ var "NETCORE_REF_VERSION" "8.0.11;10.0.12"    // pins net8.0 and net10.0
 - A pin also makes a framework the SDK does not know usable.
 
 ## Where packages go
+
+*`NUGET_PACKAGES` since Xake 3.6*
 
 Xake restores a few NuGet packages itself: the reference packages above, the `toolset`
 compiler and fsc's default `FSharp.Core`. They go to, and are read from, one folder:
@@ -105,6 +110,8 @@ before Xake starts, so the script variable cannot reach them. Set the environmen
 
 ## Turning downloads off: `NUGET_FETCH`
 
+*Since Xake 3.6*
+
 ```bash
 dotnet fsi build.fsx -- -- build -d NUGET_FETCH:off
 ```
@@ -114,12 +121,48 @@ that is not there fails the build before the compiler runs, naming the package a
 saying fetching is off. This suits CI with a warm cache. Any other value, or unset, leaves
 fetching on.
 
+## `HERMETIC`
+
+*Since Xake 3.6*
+
+```bash
+dotnet fsi build.fsx -- -- build -d HERMETIC:on
+```
+
+With `on` (also `true`, `yes`, `1`; default `off`; any other value fails the target) every composed
+`csc`/`fsc` compilation must name only paths under the project root and the build's package folder.
+A violation fails at resolve time, one line per path, naming the variable or pin that fixes it:
+`CSC_TOOLSET` for the C# compiler, `NETCORE_REF_VERSION` for every `netN.0` target,
+`FSHARP_CORE_VERSION` for fsc on a `netN.0` target (the SDK's `FSharp.Core.dll` cannot be restored).
+fsc's compiler is the one exception: it may come from an SDK that `global.json` pins exactly
+(`rollForward: disable`). There is no environment fallback. `HERMETIC` is independent of `CI` and
+`NUGET_FETCH`; `HERMETIC=on` with `NUGET_FETCH=off` and a warm package folder is the offline build.
+See [hermetic-mode in the repository](https://github.com/OlegZee/Xake.Dotnet/blob/master/docs/hermetic/hermetic-mode.md).
+
+## The schema `DotNetVars`
+
+*Since Xake.Dotnet 4.0*
+
+`varschema DotNetVars.Default` declares `NUGET_PACKAGES`, `NUGET_FETCH`, `HERMETIC`, `CSC_SERVER`,
+`XAKE_CSC_SERVER`, `CSC_JOBS` and `FSC_JOBS`, so `--help` and the run banner list them. It is
+optional. To feed one from the environment, copy and update it:
+
+```fsharp
+do xakeScript {
+    varschema { DotNetVars.Default with NUGET_PACKAGES = Var.string(envVar = "NUGET_PACKAGES") |> withDefault ".packages" }
+    // ...
+}
+```
+
+Without `envVar` a field reads `XAKE__<NAME>`. See [Variables](Reference-%7C-Variables).
+
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
 | `DOTNET_HOST_PATH`, `DOTNET_ROOT` | where the SDK is looked for |
 
-Before 4.0 the tasks also read `NUGET_PACKAGES`, `XAKE_CSC_SERVER`, `XAKE_CSC_JOBS` and
+Before Xake.Dotnet 4.0 the tasks also read `NUGET_PACKAGES`, `XAKE_CSC_SERVER`, `XAKE_CSC_JOBS` and
 `XAKE_FSC_JOBS` from the environment themselves. They no longer do: map them with
-`var "NAME" [Env "..."]` (see above).
+`var "NAME" [Env "..."]` (see above). `XAKE_CSC_SERVER` remains a script variable, as the table shows;
+`XAKE_CSC_JOBS` and `XAKE_FSC_JOBS` are gone, use `CSC_JOBS`/`FSC_JOBS`.

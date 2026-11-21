@@ -1,6 +1,6 @@
 # MSBuild and resources
 
-> **Xake.Dotnet.** From Xake 4.0 these tasks are not in the `Xake` package. They ship in the package `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 4.0.0"`; its repository is the home of their documentation. This page is kept for the 3.x behaviour and may be behind it.
+> **Xake.Dotnet.** These tasks ship as their own package, `Xake.Dotnet` ([OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet)), which you reference with `#r "nuget: Xake.Dotnet, 5.0.0"`. This page is the user guide; the repository has the full reference.
 
 The `msbuild`, `resourceset` and `resgen` tasks, and how Xake logs the output of the .NET
 tools. Part of [.NET tasks](Tasks-%7C-Dotnet) (`open Xake.Dotnet`).
@@ -38,6 +38,8 @@ command "build" {
   registry. The `NETFX` script variable is the only framework selector `msbuild` reads; it has
   no `targetfwk`. See [Dotnet frameworks](Reference-%7C-Dotnet-Frameworks).
 - A build file or property value with a space is quoted for you, unless you quoted it yourself.
+- When the build runs under a parent that set `MSBuildSDKsPath`, `MSBuildExtensionsPath` or `MSBUILD_EXE_PATH` (for example `dotnet test` on another SDK), the `msbuild` child gets them pointing at its own SDK (since Xake.Dotnet 4.4).
+- Build file paths reach the tool in the OS form (`File.getSysFileName`); the log shows targets relative to the project root (Xake 5.0).
 - `verbosity` takes `MsbVerbosity`, not the log level. Its cases shadow `Quiet`, `Normal` and
   `Diag` of the log `Verbosity`; see the
   [name collision note](Tasks-%7C-Dotnet#name-collision-msbverbosity).
@@ -46,8 +48,10 @@ command "build" {
 
 ## How tool output is logged
 
+*Since Xake 3.13*
+
 `msbuild`, `csc`, `fsc` and the `dotnet restore` Xake runs for reference packs all classify
-each line of tool output (since 3.13):
+each line of tool output:
 
 | Line | Log level |
 |---|---|
@@ -103,15 +107,17 @@ Pass it to `csc`/`fsc` with `resources`, or several with `resourceslist`.
 
 ## Embedded `.resx` on any host
 
+*Since Xake 3.8*
+
 A `.resx` among the resources of `csc` or `fsc` is compiled to a `.resources` file first, at
-`obj/xake/<assembly name>/<manifest name>`, and that file is embedded. This works on every OS
-since 3.8: Xake has its own resx compiler and does not need `System.Windows.Forms`.
+`obj/xake/<assembly name>/<manifest name>`, and that file is embedded. This works on every OS: Xake has its own resx compiler and does not need `System.Windows.Forms`.
 
 - The output is what the .NET SDK's `GenerateResource` writes, byte for byte. Strings, typed
   values, `ResXNullRef`, `ResXFileRef` and base64 payloads are all supported.
 - A resx of strings compiles to the classic format. Anything else makes it the preserialized
   format, and the assembly then needs `System.Resources.Extensions` at run time (part of
   .NET 5+, a package on .NET Framework).
+- A `.restext` file is compiled the same way (since Xake.Dotnet 4.3), as msbuild's `GenerateResource` does.
 - The resx is a dependency of the target, so editing it rebuilds the assembly. The
   `.resources` file is rewritten only when its bytes change.
 

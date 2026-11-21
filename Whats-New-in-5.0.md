@@ -24,7 +24,7 @@ paths relative to the project root.
 | a path string that Xake hands out, `ProjectRoot` included | always with `/` |
 
 New: `File.display`, `File.comparer`, `File.getFileInfo` (a new `FileInfo` per call). See
-[Built-in functions](Tasks-%7C-Inner-functions#gettargetfile-getsysfilename).
+[Built-in functions](Tasks-%7C-Inner-functions#gettargetfile).
 
 ## Case rules
 

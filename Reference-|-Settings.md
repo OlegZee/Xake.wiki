@@ -152,7 +152,7 @@ noPersist
 ### teardown
 
 Registers targets to execute during shutdown — after the build in `xakeScript` mode, during
-`XakeEngine.StopAsync` in engine mode. See [Rules](Reference-%7C-Rules#teardown-rules) and
+`XakeEngine.StopAsync` in engine mode. See [Rules](Reference-%7C-Rules#setup-and-teardown-rules) and
 [Engine](Reference-%7C-Engine).
 
 ```fsharp

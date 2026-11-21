@@ -33,7 +33,7 @@ do! cp {dir "bin"; todir "deploy"; flatten}
 
 ## Using filesets
 
-> Since Xake 4.0. A fileset or a mask string can stand on its own line in the block.
+*Since Xake 4.0.* A fileset or a mask string can stand on its own line in the block.
 
 ```fsharp
 do! cp { !!"bin/*.dll" -- "bin/*.Tests.dll"; "README.md"; todir "deploy" }
@@ -57,7 +57,7 @@ do! cp {
 
 ## Several sources in one block
 
-> Since Xake 3.10.1. Before, each `dir`/`file`/`files` replaced the previous one.
+*Since Xake 3.10.1.* Before, each `dir`/`file`/`files` replaced the previous one.
 
 `dir`, `file` and `files` may repeat and combine. Sources are copied in the order written, each
 keeping its own path rule: a `file` source is flattened, `dir` and `files` keep their relative

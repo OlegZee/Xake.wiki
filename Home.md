@@ -3,7 +3,7 @@
 Xake is a build automation tool for .NET, using F# as a scripting language. It brings the full power of F# to your build definitions:
 
 ```fsharp
-#r "nuget: Xake, 4.0.0"
+#r "nuget: Xake, 5.0.0"
 
 open Xake
 open Xake.Tasks
@@ -25,7 +25,9 @@ do xakeScript {
 
 Rules are written directly in the body of `xakeScript` — no wrapper needed.
 
-> This wiki describes **Xake 4.0** (not released yet). Upgrading from 3.x? Read [What's new in 4.0](Whats-New-in-4.0).
+> This wiki describes **Xake 5.0** and **Xake.Dotnet 5.0** (both released 2026-11-21). Upgrading from 4.x? Read
+> [What's new in 5.0](Whats-New-in-5.0). From 3.x, read [What's new in 4.0](Whats-New-in-4.0) first. A line such as *Since Xake 5.0*
+> under a heading says when a feature appeared.
 
 ## What Xake is
 
@@ -43,7 +45,24 @@ resgen) and the hermetic library are in the package `Xake.Dotnet`,
 * **Targets:** the .NET tasks compile for `netN.0` (by default the SDK's own .NET),
   `netstandard2.x` and the .NET Framework (`net4x`), from any host.
 
+## Changed in 5.0
+
+* **Paths and case.** `File.Name` is the absolute path; `File`, targets and rules compare paths ordinally on every OS, filesets ignore
+  case unless `casesensitive`: [Rules](Reference-%7C-Rules#case), [Filesets](Reference-%7C-Filesets#case).
+* **The rule header** — `also`, `needs`, `requires`, `noContentCutoff` at the start of a file rule's recipe:
+  [Rule header](Reference-%7C-Rules#rule-header).
+* **`matched`** — `let! m = matched`, then `m["n"]` or `m?n`: [Rules](Reference-%7C-Rules#named-capture-groups).
+* **Content cut-off** — a file rebuilt to the same bytes is not a change; every run ends with a summary:
+  [Content cut-off](Reference-%7C-Content-Cutoff).
+* **Critical-path scheduling** (`--schedule`), **database 0.7**, a faster run when nothing changed:
+  [Command line](Reference-%7C-Command-Line#scheduling).
+* **Xake.Dotnet 4.1 - 5.0** — WPF, versions as tokens, satellite assemblies, legacy projects: [.NET tasks](Tasks-%7C-Dotnet).
+
+Everything, with the migration checklist: [What's new in 5.0](Whats-New-in-5.0).
+
 ## Changed in 4.0
+
+*Since Xake 4.0*
 
 * **One pattern grammar** for rules and file masks, with `{a,b}`, classes and `\` escapes:
   [Patterns](Reference-%7C-Patterns).
@@ -83,8 +102,9 @@ script does:
 ## Links
 
 * [Introduction](Introduction) — first scripts
-* [What's new in 4.0](Whats-New-in-4.0)
+* [What's new in 5.0](Whats-New-in-5.0), [What's new in 4.0](Whats-New-in-4.0)
 * [Rules](Reference-%7C-Rules), [Recipe](Reference-%7C-Recipe), [Command line](Reference-%7C-Command-Line)
+* [Content cut-off](Reference-%7C-Content-Cutoff), [Typed targets](Reference-%7C-Typed-Targets)
 * [Releases](https://github.com/OlegZee/Xake/releases) and the [NuGet package](https://www.nuget.org/packages/Xake)
 
 > **\>\> Next \>\> [Introduction](Introduction)**

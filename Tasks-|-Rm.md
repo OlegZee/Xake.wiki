@@ -26,7 +26,7 @@ do! rm {dir "out"}
 
 ## Delete a fileset
 
-> Since Xake 4.0. A fileset or a mask string can stand on its own line in the block.
+*Since Xake 4.0.* A fileset or a mask string can stand on its own line in the block.
 
 ```fsharp
 do! rm { !!"out/*.*" -- "out/keep.txt" }
@@ -52,7 +52,7 @@ do! rm {
 
 ## Several targets in one block
 
-> Since Xake 3.10.1. Before, each `dir`/`file`/`files` replaced the previous one.
+*Since Xake 3.10.1.* Before, each `dir`/`file`/`files` replaced the previous one.
 
 `dir`, `file` and `files` may repeat and combine. They are applied in the order written, and a
 path an earlier target already removed is skipped:

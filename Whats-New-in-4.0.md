@@ -1,7 +1,7 @@
 # What's new in 4.0
 
-Xake 4.0 (not released yet) is a breaking release. This page lists what changes and what to do
-about it. The authoritative notes are the
+Xake 4.0 (released 2026-11-03) is a breaking release. This page lists what changed and what to do
+about it. Xake 5.0 followed on 2026-11-21: see [What's new in 5.0](Whats-New-in-5.0). The authoritative notes are the
 [release notes](https://github.com/OlegZee/Xake/blob/dev/docs/release-notes.md) in the Xake repository.
 
 ```fsharp
@@ -13,8 +13,8 @@ about it. The authoritative notes are the
 `Xake` is the **engine alone**. The csc, fsc and msbuild tasks (`open Xake.Dotnet`) and the hermetic
 library moved to the package `Xake.Dotnet`, developed in
 [OlegZee/Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet). A script that uses them adds
-`#r "nuget: Xake.Dotnet, 4.0.0"`. The [.NET task pages](Tasks-%7C-Dotnet) of this wiki describe the 3.x
-behaviour and point there.
+`#r "nuget: Xake.Dotnet, 4.0.0"`. The [.NET task pages](Tasks-%7C-Dotnet) of this wiki describe the current behaviour
+and point there.
 
 ## Patterns
 

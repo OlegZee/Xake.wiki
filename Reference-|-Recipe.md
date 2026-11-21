@@ -30,15 +30,38 @@ recipe {
     // Get the current target file
     let! file = getTargetFile()
 
-    // Shortcut for its full path
-    let! fullPath = getTargetFullName()
+    // The path for a command line or a tool (`\` on Windows); file.Name is Xake's own form with `/`
+    let osPath = File.getSysFileName file
 
     // Get execution options
     let! opts = getCtxOptions()
 
-    do! trace Info "building %s (%s) under %s" file.Name fullPath opts.ProjectRoot
+    do! trace Info "building %s (%s) under %s" file.Name osPath opts.ProjectRoot
 }
 ```
+
+Since Xake 5.0 `File.Name` is the absolute path with `/` separators on every OS, and `FullName` and `getTargetFullName()` are deprecated
+(see [Built-in functions](Tasks-%7C-Inner-functions#gettargetfile)).
+
+## Rule groups
+
+*Since Xake 5.0*
+
+`let! m = matched` gives the groups of the rule's pattern in every recipe; read them as `m["n"]` or `m?n`. An unknown name fails the task.
+
+```fsharp
+target "out/(cfg:*)/(name:*).txt" {
+    let! m = matched
+    do! writeText $"{m?name} for {m?cfg}"
+}
+```
+
+## Rule header
+
+*Since Xake 5.0*
+
+A recipe of a file rule may start with `also`, `needs`, `requires` or `noContentCutoff`; see [Rules](Reference-%7C-Rules#rule-header).
+A recipe with a header is the body of a rule and cannot be called from another recipe.
 
 ## Variables
 
@@ -185,6 +208,26 @@ recipe {
 ```
 
 > Recipes with `do!` notation work in `with` blocks but not in `finally` blocks — this is a limitation of F# computation expressions.
+
+### Recipe values and statements
+
+A statement with a value inside `recipe { }` is an error since Xake 5.0 (it was warning FS0020). The common case is a bug: `need ["a"]`
+without `do!` builds nothing.
+
+### Recursive recipes
+
+*Since Xake 5.0*
+
+`recipe { }` has more `Bind` overloads in 5.0 (a header, `matched`, tasks), so a recipe that calls itself can fail with FS0041 ("A unique
+overload for method 'Bind' could not be determined"). Annotate its return type:
+
+```fsharp
+let rec countdown n : Recipe<ExecContext, unit> = recipe {
+    if n > 0 then
+        do! trace Info "%d" n
+        do! countdown (n - 1)
+}
+```
 
 ### WhenError
 

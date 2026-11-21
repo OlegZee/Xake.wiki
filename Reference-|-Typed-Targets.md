@@ -1,10 +1,12 @@
 # Typed targets
 
-*New in Xake 4.0.* `open Xake.Typed` (after `open Xake`) lets a rule declare its pattern once, with
+*Since Xake 4.0*
+
+`open Xake.Typed` (after `open Xake`) lets a rule declare its pattern once, with
 its groups as the fields of an F# record. The rule reads them as `m.fwk` instead of
-`getRuleMatch "fwk"`, and the same value generates the paths other rules `need`. A misspelt group is
+`m["fwk"]`, and the same value generates the paths other rules `need`. A misspelt group is
 a compile error, and a record that disagrees with the pattern fails when the script starts. The
-string API (`target`, `command`, `getRuleMatch`, and the older operators `..>` and `=>`) is not
+string API (`target`, `command`, `matched`, and the older operators `..>` and `=>`) is not
 deprecated and keeps working.
 
 ```fsharp
@@ -44,3 +46,31 @@ Full guide, with all forms, error messages and the migration from the string API
 Not a deprecation of the operator: in 4.0 `=>` compiles without a warning and behaves as before.
 Moving a `=>` rule to a command **adds `AlwaysRerun`**, so a rule that relied on skipping stays a
 `=>` for now.
+
+## Rule header
+
+*Since Xake 5.0*
+
+`X.rule { }` takes a [rule header](Reference-%7C-Rules#rule-header) (`also`, `needs`, `requires`, `noContentCutoff`); `matched` gives the typed record:
+
+```fsharp
+type AsmG = { n: string }
+let Asm = Target<AsmG> "out/(n:*).dll"
+
+Asm.rule {
+    also  "out/(n:*).pdb"
+    needs "obj/(n:*).rsp"
+    let! m = matched
+    do! need [ m.n ]
+}
+```
+
+The function form `Asm.Rule <| fun m -> recipe { .. }` takes no header, since the function runs only when the rule runs. Give it the header as a
+value with `RuleWith`:
+
+```fsharp
+let cscHeader = ruleHeader ["n"] { needs "obj/(n:*).rsp"; requires cscLock }
+Asm.RuleWith cscHeader <| fun m -> recipe { do! cscBody m.n }
+```
+
+The header's groups must be groups of the target's pattern, checked when the script loads. `Command<'G>` takes no header.

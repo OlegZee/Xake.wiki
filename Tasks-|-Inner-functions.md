@@ -58,14 +58,21 @@ Combines `getFiles` and `needFiles` — evaluates the fileset and demands all ma
 do! dependsOn !! "src/**/*.fs"
 ```
 
-## getTargetFile, getTargetFullName
+## getTargetFile
 
-Get the current target's file. Only works for file rules.
+Get the current target's file. Only works for file rules. `Name` is the absolute path with `/` separators on every OS (Xake's own form);
+`File.getSysFileName` gives the OS form (`\` on Windows) for command lines and tools.
 
 ```fsharp
-let! file = getTargetFile()        // File
-let! fullPath = getTargetFullName() // string
+let! file = getTargetFile()                 // File
+let name = file.Name                        // "/work/proj/out/a.dll"
+let osPath = File.getSysFileName file       // "C:\work\proj\out\a.dll" on Windows
 ```
+
+*Since Xake 5.0:* `getTargetFullName()`, `File.getFullName` and the `FullName` property are deprecated aliases of `File.getSysFileName` and
+produce warning FS0044; they will be removed in a later release. `File.undefined` is removed (use `File option`). `File.display`,
+`File.comparer` and `File.getFileInfo` (a new `FileInfo` per call) are new. `File.make` normalises its argument: a trailing separator is dropped
+and, on Windows, `\` becomes `/`. Files compare ordinally ([Rules](Reference-%7C-Rules#case)).
 
 ## getTargetFiles
 
@@ -81,18 +88,32 @@ match files with
     failwith "expected exactly two targets"
 ```
 
-## getRuleMatch, getRuleMatches
+## matched, getRuleMatches
 
-Extract named capture groups from the rule pattern. They work for file and phony rules alike;
-`getRuleMatch` returns `""` when the pattern has no group of that name.
+*`matched` since Xake 5.0*
+
+Extract named capture groups from the rule pattern. They work for file and phony rules alike. `m["name"]` and `m?name` fail the task when the
+pattern has no group of that name, listing the groups it has.
 
 ```fsharp
 target "(dir:*)/(file:*).fs" {
-    let! dir = getRuleMatch "dir"
-    let! file = getRuleMatch "file"
+    let! m = matched
     let! allMatches = getRuleMatches()  // Map<string,string>
-    do! trace Info "%s/%s.fs (%i matches)" dir file allMatches.Count
+    do! trace Info "%s/%s.fs (%i matches)" m?dir m["file"] allMatches.Count
 }
+```
+
+`m.TryFind "name"` returns an option and `m.Names` lists the groups. `getRuleMatch "name"` is **obsolete** since 5.0 (it returns `""` for an
+unknown name): use `matched`.
+
+## hasRule
+
+*Since Xake 4.0*
+
+Whether a rule would build a target (resolved as `need` resolves it), without building it.
+
+```fsharp
+let! known = hasRule "out/a.dll"
 ```
 
 ## getVar

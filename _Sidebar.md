@@ -1,6 +1,7 @@
 # Summary
 
-* [About](Home) — Xake 4.0
+* [About](Home) — Xake 5.0
+* [What's new in 5.0](Whats-New-in-5.0)
 * [What's new in 4.0](Whats-New-in-4.0)
 
 ## Getting started
@@ -11,15 +12,19 @@
 
 * [Rules](Reference-%7C-Rules)
   * [Rule selection](Reference-%7C-Rules#rule-selection)
+  * [Rule header](Reference-%7C-Rules#rule-header)
 * [Recipe](Reference-%7C-Recipe)
 * [Patterns](Reference-%7C-Patterns)
 * [Typed targets](Reference-%7C-Typed-Targets)
+* [Content cut-off](Reference-%7C-Content-Cutoff)
+  * [Run summary](Reference-%7C-Content-Cutoff#run-summary)
 * [Filesets](Reference-%7C-Filesets)
 * [Variables](Reference-%7C-Variables)
   * [Secret variables](Reference-%7C-Variables#secret-variables)
 * [Settings](Reference-%7C-Settings)
   * [Logging](Reference-%7C-Settings#logging)
 * [Command line](Reference-%7C-Command-Line)
+  * [Scheduling](Reference-%7C-Command-Line#scheduling)
   * [Build database](Reference-%7C-Command-Line#build-database)
 
 ## Tasks

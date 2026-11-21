@@ -199,4 +199,4 @@ These do **not** touch the CPU slot. Use `withAcquired` over manual `acquire`/`r
 
 ## Complete example
 
-See [`samples/resources.fsx`](https://github.com/OlegZee/Xake/blob/dev/samples/resources.fsx) for a runnable script demonstrating all three patterns: download throttling, restore mutex, and DB write serialization.
+See [`samples/resources.fsx`](https://github.com/OlegZee/Xake/blob/master/samples/resources.fsx) for a runnable script demonstrating all three patterns: download throttling, restore mutex, and DB write serialization.

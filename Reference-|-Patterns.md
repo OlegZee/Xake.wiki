@@ -2,7 +2,7 @@
 
 Since Xake 4.0 the engine parses rule patterns and fileset masks with **one grammar** (the pattern module,
 `Xake.PatternAst`). Always write `/` as the separator, on every OS. The full text is
-[Patterns, masks and paths](https://github.com/OlegZee/Xake/blob/dev/docs/overview.md#patterns-masks-and-paths).
+[Patterns, masks and paths](https://github.com/OlegZee/Xake/blob/master/docs/overview.md#patterns-masks-and-paths).
 
 | Kind | Where | Notes |
 |---|---|---|
@@ -54,7 +54,7 @@ Invalid pattern 'out/a(1).txt' (rule) at character 6: '(' is reserved (Xake 3.x:
 `PatternAst.escapePath` turns a real path into a mask; `PatternAst.glob` turns a rule pattern into a
 mask. `*`, `?` and `,` have no escape: use `[*]`, `[?]`, `[,]`. Codes `XP0nn` are errors, `XP1nn` are
 warnings in the build log (once per pattern); the full tables are in the
-[overview](https://github.com/OlegZee/Xake/blob/dev/docs/overview.md#error-codes).
+[overview](https://github.com/OlegZee/Xake/blob/master/docs/overview.md#error-codes).
 
 The migration table and every other breaking change are in
 [What's new in 4.0](Whats-New-in-4.0).

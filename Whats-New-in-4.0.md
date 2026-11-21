@@ -2,7 +2,7 @@
 
 Xake 4.0 (released 2026-11-03) is a breaking release. This page lists what changed and what to do
 about it. Xake 5.0 followed on 2026-11-21: see [What's new in 5.0](Whats-New-in-5.0). The authoritative notes are the
-[release notes](https://github.com/OlegZee/Xake/blob/dev/docs/release-notes.md) in the Xake repository.
+[release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) in the Xake repository.
 
 ```fsharp
 #r "nuget: Xake, 4.0.0"

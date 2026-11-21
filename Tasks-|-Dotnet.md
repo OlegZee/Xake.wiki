@@ -136,7 +136,7 @@ paths under the project root and the package folder; see
 ## Breaking changes since 3.3
 
 - `Csc settings` is now `Csc.compile settings` (3.4), and `Fsc settings` is now
-  `Fsc.compile settings`.
+  `Fsc.compile settings` (3.4).
 - `CscSettingsType` gained `Toolset`, `Server`, `Project` and `Throttle`, and
   `FscSettingsType` gained `Project` and `Throttle`. Build them with `{ CscSettings with ... }`
   (`{ FscSettings with ... }`) and nothing breaks.

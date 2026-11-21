@@ -100,6 +100,8 @@ with spaces are handled.
 
 ## Record syntax: `Fsc.compile`
 
+*Since Xake 3.4*
+
 ```fsharp
 targets ["temp/app.dll"; "temp/app.xml"] {
     let! files = getTargetFiles()

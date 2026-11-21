@@ -3,7 +3,7 @@
 Variables carry the knobs of a build: a configuration, a version, a token. Since Xake 4.0 a
 script **declares** them, Xake computes every value **once at launch**, and recipes only read.
 This page is the short version; the full reference (errors E-1 to E-12, the banner, tool-author
-API) is [variables.md](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md).
+API) is [variables.md](https://github.com/OlegZee/Xake/blob/master/docs/variables.md).
 
 ## Example
 
@@ -106,7 +106,7 @@ a secret stops the run. Every logger replaces a secret value of 4 or more charac
 `--help` shows "(secret)" and no default. The build database keeps only whether the variable was
 set (`secret`: a rotated token rebuilds nothing) or a salted HMAC-SHA256 (`secretHashed`: a changed
 value rebuilds the readers). Children inherit the environment, so prefer it to command-line
-arguments. Details: [variables.md#secrets](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md#secrets).
+arguments. Details: [variables.md#secrets](https://github.com/OlegZee/Xake/blob/master/docs/variables.md#secrets).
 
 ## Help output
 
@@ -130,4 +130,4 @@ Script variables:
 * The .NET tasks read their variables only from the variable set (see
   [Dotnet variables](Reference-%7C-Dotnet-Variables)).
 
-The full table is in [variables.md](https://github.com/OlegZee/Xake/blob/dev/docs/variables.md#breaking-changes-since-315).
+The full table is in [variables.md](https://github.com/OlegZee/Xake/blob/master/docs/variables.md#breaking-changes-since-315).

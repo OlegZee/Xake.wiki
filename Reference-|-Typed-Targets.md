@@ -38,7 +38,7 @@ do xakeScript {
   only the later open makes `Command<_>` the typed command.
 
 Full guide, with all forms, error messages and the migration from the string API:
-[typed-targets.md](https://github.com/OlegZee/Xake/blob/dev/docs/typed-targets.md).
+[typed-targets.md](https://github.com/OlegZee/Xake/blob/master/docs/typed-targets.md).
 
 ## Phony `Command` and the older `=>`
 

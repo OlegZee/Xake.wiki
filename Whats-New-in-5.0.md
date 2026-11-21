@@ -3,7 +3,7 @@
 Xake 5.0.0 and Xake.Dotnet 5.0.0 were released on 2026-11-21. Xake 5.0 is a breaking release: paths
 are compared as they are written, the database format changed, and file rules gained a header. This
 page lists what changes and what to do about it. The authoritative notes are the release notes of
-[Xake](https://github.com/OlegZee/Xake/blob/dev/docs/release-notes.md) and
+[Xake](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and
 [Xake.Dotnet](https://github.com/OlegZee/Xake.Dotnet/blob/master/docs/release-notes.md).
 
 ```fsharp

@@ -39,23 +39,38 @@ phony "hello" (recipe { do! trace Message "Hi!" })
 
 ### want
 
-Defines the default target list. Overridden by command-line targets if any are specified.
+Defines the default target list. Command-line targets always replace it. Since 3.14 `want` also replaces `ExecOptions.Targets`
+passed to `xake`/`xakeArgs`, and `wantOverride` (a list that ignored the command line) was removed: use `want`.
 
 ```fsharp
 want ["main"]
 ```
 
-### wantOverride
+### setup
 
-Sets the target list unconditionally, ignoring command-line targets.
+*Since Xake 3.14*
+
+Targets to run sequentially before the build. Several `setup` operations accumulate (a later `teardown` replaces the earlier one). See
+[Rules](Reference-%7C-Rules#setup-and-teardown-rules).
 
 ```fsharp
-wantOverride ["build"; "test"]
+setup ["login"]
+```
+
+### onSummary
+
+*Since Xake 5.0*
+
+Receives the [run summary](Reference-%7C-Content-Cutoff#run-summary) (targets run and skipped, tasks, cut-off, files hashed) of every run.
+An engine has `LastSummary`.
+
+```fsharp
+onSummary (fun s -> printfn "%A" s)
 ```
 
 ### var
 
-Defines a script variable: a constant, or a rule with sources (4.0). `-d` on the command line and
+Defines a script variable: a constant, or a rule with sources (since 4.0). `-d` on the command line and
 `XAKE__<NAME>` in the environment override a constant. A name may be defined only once in a script.
 
 ```fsharp
@@ -67,6 +82,8 @@ See [Variables](Reference-%7C-Variables).
 
 ### varschema
 
+*Since Xake 4.0*
+
 Declares typed variables from a record: they are evaluated at launch, listed by `--help` and read in recipes. See [Variables](Reference-%7C-Variables).
 
 ```fsharp
@@ -74,6 +91,8 @@ varschema vars
 ```
 
 ### ruleMatch
+
+*Since Xake 3.10.1*
 
 Selects how Xake picks among several rules that match one target. The default, `MostSpecific`,
 builds with the most specific rule. `LastDeclared` restores the order of Xake 3.10 and earlier and
@@ -163,13 +182,19 @@ The file log keeps what the console hides at its default level, such as warnings
 rerun with `-ll Diag`.
 
 Every logger masks the values of [secret variables](Reference-%7C-Variables#secret-variables)
-as `***`, the console and the file log alike.
+as `***`, the console and the file log alike (since 3.13).
+
+At the `Info` level every run logs a banner (since 3.14): version, mode, targets, root, database, threads, rule matching, scheduling
+(since 5.0), log settings, setup and teardown and the script variables (secrets as `***`). It is in the default `build.log`, not on the
+default console. The run ends with a [run summary](Reference-%7C-Content-Cutoff#run-summary) line.
 
 ### Progress
 
 While a build runs in a terminal, the console shows a progress line: the percentage done, a
 bar, the running tasks as coloured dots and the estimated time left. It is on by default;
-`--noprogress` (`-p-`) turns it off.
+`--noprogress` (`-p-`) turns it off. When a script has several target groups (`"build;test" deploy`), the status line names the group
+(`[2/3 test]`), each finished group logs its time, and a task skipped by [content cut-off](Reference-%7C-Content-Cutoff) leaves the estimate
+(since 5.0).
 
 ## Verbosity levels
 
